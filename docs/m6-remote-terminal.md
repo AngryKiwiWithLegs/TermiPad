@@ -1,6 +1,6 @@
 # M6 remote terminal — see and operate a Mac terminal on the iPhone
 
-**Status:** Implemented on the Mac and in the iPhone companion app. The phone protocol is tested over a real encrypted loopback connection, and the app in the iPhone simulator. Installing and pairing are in `docs/iphone-guide.md`. **Not yet accepted on a real iPhone** (checklist in §7).
+**Status:** Implemented on the Mac and in the iPhone companion app. The phone protocol is tested over a real encrypted loopback connection, and the app in the iPhone simulator. Installing and pairing are in `docs/iphone-guide.md`. **Accepted on a real iPhone** on 2026-12-21 and 2026-12-23; only the case with the lock option turned off is still untried there (§7).
 
 **User decision (2026-12-18):** operating a terminal remotely from the phone is an important feature; the phone must be able to show a terminal and operate it. This overturns the earlier "no PTY, no remote terminal" red line. Older design documents that still state that red line are historical; this document and the code are authoritative.
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documents
+    url: https://github.com/AngryKiwiWithLegs/TermiPad/blob/master/docs/README.md
+    about: How TermiPad works, the iPhone guide, and the security model.

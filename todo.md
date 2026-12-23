@@ -2,7 +2,8 @@
 
 ## Open
 
-- [ ] Accept the remote terminal on a real iPhone with the checklist in `docs/m6-remote-terminal.md` §7.
+- [x] Accept the remote terminal on a real iPhone with the checklist in `docs/m6-remote-terminal.md` §7 (2026-12-23; the lock-option-off case is covered only by a unit test).
+- [ ] Next: a trial build for others to try (scope to be decided).
 - [x] Re-sign the companion and check the pairing survives: reinstalled from Xcode on 2026-12-23, it reconnected without pairing. (Not yet seen after a free certificate actually expires.)
 - [ ] Sign, notarize, and test a distributable Mac app (needs a paid Apple Developer account; `docs/release-build.md`).
 

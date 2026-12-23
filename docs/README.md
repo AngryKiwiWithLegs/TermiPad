@@ -16,6 +16,8 @@ The code is authoritative. **Current** documents are kept in step with it. **Des
 | [update-check-contract.md](update-check-contract.md) | What the update check does |
 | [release-build.md](release-build.md) | Signing, notarization, and distribution (not possible yet) |
 | [stable-product-identity.md](stable-product-identity.md) | Version code names |
+| [../todo.md](../todo.md) | What is done and what is open |
+| [../.github/](../.github/) | Issue and pull request templates, and the CI workflow |
 
 ## Design records of features that exist
 

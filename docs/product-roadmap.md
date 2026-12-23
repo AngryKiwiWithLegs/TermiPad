@@ -2,7 +2,7 @@
 
 **Product positioning:** TermiPad is a native macOS **trusted terminal capability manager**. It organizes the CLI workflows the user configured deliberately — explainable and revocable — into icon tools; it also offers restricted one-off test tasks, agent collaboration, and a native iPhone companion that can show and operate terminals on the user's own Mac. It never exposes a terminal to the public internet.
 
-**Roadmap status:** The Mac app and the iPhone companion are both built (§2). Open are the acceptance of the remote terminal on a real iPhone and external distribution.
+**Roadmap status:** The Mac app and the iPhone companion are both built (§2). The remote terminal was accepted on a real iPhone on 2026-12-23. Open is external distribution.
 
 **Direction change (user decision, 2026-12-18):** a remote terminal on the phone is an important feature. The earlier "never a PTY / remote terminal" red line is withdrawn. The stage descriptions for T0–T2 below still describe those layers correctly: they have no PTY and no shell. The remote terminal is a separate layer with its own gate; see `docs/m6-remote-terminal.md`.
 
@@ -27,7 +27,7 @@ Meanwhile, already stable build, test, deploy, sync, or conversion flows should 
 | **T1 local restricted task executor** | Verified on real macOS | Runs only fixed tasks approved by T0; project scope, fixed executable/arguments, stop, timeout, minimal status / exit code, and empty input/output are implemented. |
 | **T2 local restricted MCP collaboration** | Verified on real macOS and the isolated read-only walkthrough is done | When the user explicitly turns it on and the app is running, the separate local `stdio` server offers, through CFMessagePort, only fixed task / scope queries, task proposals for review, minimal status reads, and cancellation of tasks that have not started; it supports exactly `2025-03-26` and the `2025-11-25` initialization version confirmed with OpenCode 1.14.33. The real-machine OpenCode walkthrough only listed scopes and fixed tasks, and the service was turned off again afterwards; no network or execution rights are opened. |
 | **Native iPhone app** | Implemented (`CompanionApp/`) | Pairing, tool catalog, launch requests, tasks, and history over the LAN or the user's tailnet. |
-| **M6 remote terminal** | Implemented; mostly accepted on a real iPhone (2026-12-21) | Terminals run by TermiPad can be seen and operated on the Mac and the phone while today's remote window is open. |
+| **M6 remote terminal** | Implemented; accepted on a real iPhone (2026-12-21 and 2026-12-23) | Terminals run by TermiPad can be seen and operated on the Mac and the phone while today's remote window is open. |
 | **External distribution, iCloud, CloudKit** | Not implemented | Limited by external gates such as Apple Developer, signing, notarization, Gatekeeper, and real multi-device testing. |
 
 The verified scope of the private beta, the release restrictions, and the external Apple gates are detailed in `docs/private-beta-release-audit.md`. For now Developer ID, Hardened Runtime, notarization, Gatekeeper cold start, iCloud, or a public release must not be described as done.
@@ -155,7 +155,7 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 
 **Acceptance.** The remote window lifecycle, automatic expiry, device revocation, recovery after losing contact, rate limiting, result minimization, and abnormal rejection are all tested on real devices.
 
-### M6 — remote terminal (implemented, real-device acceptance mostly done)
+### M6 — remote terminal (implemented and accepted on a real iPhone)
 
 **Goal.** See and operate a Mac terminal on the iPhone.
 
@@ -206,7 +206,7 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 
 ## 9. Next development decision
 
-**Current (2026-12-18):** accept M6 on a real iPhone.
+**Current (2026-12-23):** M6 is accepted on a real iPhone. Next is a trial build for others to try; its scope is not decided yet.
 
 After that, the only remaining stage is 7 (signing, notarization, and distribution), which needs a paid Apple Developer account.
 

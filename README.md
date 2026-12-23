@@ -1,5 +1,7 @@
 # TermiPad
 
+[![macOS Xcode Build](https://github.com/AngryKiwiWithLegs/TermiPad/actions/workflows/macos-build.yml/badge.svg?branch=master)](https://github.com/AngryKiwiWithLegs/TermiPad/actions/workflows/macos-build.yml)
+
 **TermiPad** is a native macOS app that turns the command-line tools you installed yourself into a searchable wall of icons you launch with one click. Its iPhone companion lets you launch those tools, follow tasks, and see and operate terminals on your Mac from your phone. Both are official parts of the product.
 
 > This is a development build: there is no signed download and no published release yet. You build it yourself with Xcode. The repository is public, so never commit API keys or personal data.
@@ -18,7 +20,7 @@
 
 | Page or feature | What you can do |
 |---|---|
-| **Tool library** | Click an icon to launch a tool. Search, filter by category, and right-click a tile to favorite, edit, or hide it. Rest the pointer on a tile for a short note on its purpose and how to start. |
+| **Tool library** | Click an icon to launch a tool. Search (the magnifier in the toolbar, or `⌘F`), filter by category, and right-click a tile to favorite, edit, or hide it. Rest the pointer on a tile for a short note on its purpose and how to start. |
 | **Favorites, Recent, Hidden** | Separate sidebar lists. Recent is sorted by the last successful launch; copying a command does not count as a launch. |
 | **Discover Tools** | Scans `$PATH` and common third-party install folders. New commands go to the **Review Inbox**, where you accept, ignore, or restore them; nothing reaches the wall by itself. A tool you delete can be found again by the next scan. |
 | **Manual tools** | Add a tool by name, path, and command, and edit or delete it later. **Cancel** in the editor discards what you changed, except the working folder and custom image, which are saved when you choose them. |
@@ -86,7 +88,7 @@ The window opens in the left half of the main display the first time and then ke
 
 ## Remote terminal
 
-1. On the Mac, open **Settings** and turn on local network pairing. Pair the iPhone on the same Wi-Fi. To use it away from home, also turn on remote access, which uses your own Tailscale network.
+1. On the Mac, open **Settings** and turn on local network pairing. Pair the iPhone on the same Wi-Fi ([how](docs/iphone-guide.md#2-pair)). Pairing stays on after TermiPad restarts, for paired phones only. To use it away from home, also turn on remote access, which uses your own Tailscale network.
 2. Before you leave, open **Today's Remote Window** with Touch ID or your password.
 3. On the phone, open **Terminals**, start a terminal, and type. Launching a tool from the phone also opens it in a terminal.
 
@@ -96,7 +98,7 @@ The window closes at midnight, when you close it, when pairing is turned off, or
 
 Only terminals started by TermiPad appear, not windows of other terminal apps. The full design and security model are in [docs/m6-remote-terminal.md](docs/m6-remote-terminal.md).
 
-**Status:** tested automatically, in the iPhone simulator, and on a real iPhone on 2026-12-21; locking the Mac, closing the window and revoking the device are not yet tried on a real iPhone ([details](docs/m6-remote-terminal.md#7-acceptance-on-a-real-iphone)).
+**Status:** tested automatically, in the iPhone simulator, and on a real iPhone (2026-12-21 and 2026-12-23): same Wi-Fi and Tailscale, full-screen programs, a dropped Wi-Fi, a locked Mac, closing the window, revoking and pairing again, and reinstalling the phone app. Only the case with the lock option turned off is not yet tried on a real iPhone ([details](docs/m6-remote-terminal.md#7-acceptance-on-a-real-iphone)).
 
 ## Data, network, and permissions
 

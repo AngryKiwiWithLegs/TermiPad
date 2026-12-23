@@ -56,6 +56,7 @@ Open it on the Mac in Settings with Touch ID or your password. Until midnight, l
 | "No tool has Show in Mobile Entry turned on" | Section 3. |
 | Terminals cannot be opened | Today's remote window is closed, or the Mac was locked while the lock option is off. |
 | No connection away from home | Tailscale is connected on both devices, the Mac is awake with its lid open, and the remote access line in Settings says it is ready. |
+| Settings shows a red pairing error, and the log says `Address already in use` | Two copies of TermiPad are running (for example one in Applications and one built by Xcode), and both want the pairing port. Quit one of them. |
 | The phone keeps saying the Mac closed the connection | The Mac revoked this phone, or it did not connect for 30 days. The Mac refuses without giving a reason, so the phone cannot tell. Tap **Forget This Mac and Pair Again** on the phone, choose **Accept New Phones** on the Mac, and enter the code. |
 
 The Mac writes connection events to `~/Library/Logs/termipad-pairing.log`.
