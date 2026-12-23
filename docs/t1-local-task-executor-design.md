@@ -1,6 +1,6 @@
 # T1: local restricted task executor and workbench
 
-**Status:** In the implementation batch; this phase only starts fixed tasks approved by T0 directly on the user's Mac. It connects to no network, MCP, phone, PWA, Telegram, remote input, or PTY.
+**Status:** Implemented and verified on real macOS. **Changed since:** a task's last output (at most 32 KB and 400 lines) is kept in memory for at most 10 minutes for the paired phone, unless Task Output Visibility is set to minimal, and a task that declares a question accepts the chosen answer as input. Nothing is written to disk. See `docs/README.md` for what is current.
 
 ## Goal
 

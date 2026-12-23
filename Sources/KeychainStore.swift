@@ -4,8 +4,22 @@ import Security
 /// A minimal macOS Keychain wrapper. Used only for sensitive credentials; ordinary preferences stay in UserDefaults.
 enum KeychainStore {
     private static let service = "com.termipad.app"
+    /// UI tests must neither read the user's credentials nor make macOS ask for access to them.
+    private static let testValues: TestValues? =
+        ProcessInfo.processInfo.environment["TERMIPAD_UI_TEST_MODE"] == "1" ? TestValues() : nil
+
+    private final class TestValues: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [String: String] = [:]
+
+        subscript(account: String) -> String? {
+            get { lock.withLock { values[account] } }
+            set { lock.withLock { values[account] = newValue } }
+        }
+    }
 
     static func string(for account: String) throws -> String? {
+        if let testValues { return testValues[account] }
         var query = baseQuery(account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -27,6 +41,7 @@ enum KeychainStore {
     }
 
     static func save(_ value: String, for account: String) throws {
+        if let testValues { testValues[account] = value; return }
         let data = Data(value.utf8)
         // Delete the old item and create a new one (upsert + attribute migration): match/delete by primary key (class+service+
         // account) without accessible — it is an item attribute, not part of the primary key, and including it in the match makes
@@ -44,6 +59,7 @@ enum KeychainStore {
     }
 
     static func remove(account: String) throws {
+        if let testValues { testValues[account] = nil; return }
         // Deletion also matches by primary key (without accessible) — items with legacy attributes can be deleted too.
         let status = SecItemDelete(itemMatchQuery(account: account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {

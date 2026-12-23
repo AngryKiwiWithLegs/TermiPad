@@ -610,3 +610,62 @@ final class CandidateTool {
         )
     }
 }
+
+/// The fields the tool editor changes while the user types.
+struct ToolEditSnapshot: Equatable {
+    var commandTemplate: String
+    var executablePath: String
+    var category: ToolCategory
+    var isHidden: Bool
+    var toolDescription: String
+    var iconStyleIdentifier: String?
+    var iconSymbol: String
+    var mobileDisplayName: String?
+    var mobileDescription: String
+    var showInMobileEntry: Bool
+    var allowMobileLaunchRequest: Bool
+    var mobileLocalConfirmPolicy: MobileLocalConfirmPolicy
+
+    init(_ tool: TerminalTool) {
+        commandTemplate = tool.commandTemplate
+        executablePath = tool.executablePath
+        category = tool.category
+        isHidden = tool.isHidden
+        toolDescription = tool.toolDescription
+        iconStyleIdentifier = tool.iconStyleIdentifier
+        iconSymbol = tool.iconSymbol
+        mobileDisplayName = tool.mobileDisplayName
+        mobileDescription = tool.mobileDescription
+        showInMobileEntry = tool.showInMobileEntry
+        allowMobileLaunchRequest = tool.allowMobileLaunchRequest
+        mobileLocalConfirmPolicy = tool.mobileLocalConfirmPolicy
+    }
+
+    func restore(to tool: TerminalTool) {
+        tool.commandTemplate = commandTemplate
+        tool.executablePath = executablePath
+        tool.category = category
+        tool.isHidden = isHidden
+        tool.toolDescription = toolDescription
+        tool.iconStyleIdentifier = iconStyleIdentifier
+        tool.iconSymbol = iconSymbol
+        tool.mobileDisplayName = mobileDisplayName
+        tool.mobileDescription = mobileDescription
+        tool.showInMobileEntry = showInMobileEntry
+        tool.allowMobileLaunchRequest = allowMobileLaunchRequest
+        tool.mobileLocalConfirmPolicy = mobileLocalConfirmPolicy
+    }
+}
+
+extension TerminalTool {
+    /// Scanning skips every name it already has a candidate for, so a deleted tool could otherwise never be found again.
+    func forgetAcceptedCandidate(in context: ModelContext) {
+        let accepted = CandidateStatus.accepted.rawValue
+        let name = name.lowercased()
+        let candidates = (try? context.fetch(FetchDescriptor<CandidateTool>(
+            predicate: #Predicate { $0.statusRawValue == accepted }))) ?? []
+        for candidate in candidates where candidate.name.lowercased() == name {
+            context.delete(candidate)
+        }
+    }
+}

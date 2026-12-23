@@ -20,7 +20,7 @@ struct DiscoveryPreviewView: View {
                 ContentUnavailableView {
                     Label(AppCopy.text("discoveryPreview", language: language), systemImage: "safari")
                 } description: {
-                    Text(AppCopy.text("discoveryDisabledDescription", language: language))
+                    AppCopy.reserved("discoveryDisabledDescription", language: language)
                 } actions: {
                     Button(AppCopy.text("enableDiscoveryPreview", language: language)) {
                         isEnabled = true
@@ -33,7 +33,10 @@ struct DiscoveryPreviewView: View {
                 ContentUnavailableView {
                     Label(AppCopy.text("discoveryPreview", language: language), systemImage: "safari")
                 } description: {
-                    Text(AppCopy.text("discoveryEmptyDescription", language: language))
+                    AppCopy.reserved("discoveryEmptyDescription", language: language)
+                    if let statusMessage {
+                        Text(statusMessage).foregroundStyle(.orange)
+                    }
                 } actions: {
                     refreshButton
                 }
@@ -41,9 +44,9 @@ struct DiscoveryPreviewView: View {
                 List {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(AppCopy.text("discoveryPreviewHint", language: language))
+                            AppCopy.reserved("discoveryPreviewHint", language: language)
                                 .font(.subheadline)
-                            Text(AppCopy.text("discoveryNoInstallHint", language: language))
+                            AppCopy.reserved("discoveryNoInstallHint", language: language)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             if let snapshot {

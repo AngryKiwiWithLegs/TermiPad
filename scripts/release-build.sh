@@ -96,9 +96,12 @@ PLIST
 # ---- 1) Archive ----
 echo "==== Step 1: xcodebuild archive ====" | tee -a "$SUMMARY_FILE"
 echo "  archive path: $ARCHIVE_PATH" | tee -a "$SUMMARY_FILE"
-if [[ ! -d TermiPad.xcodeproj ]]; then
-    echo "  TermiPad.xcodeproj not found in the current directory — run xcodegen generate first" >&2 | tee -a "$SUMMARY_FILE"
+# Always regenerate, so the archive follows project.yml (an old project once left the icon out of the app).
+if command -v xcodegen >/dev/null 2>&1; then
     xcodegen generate 2>&1 | tee -a "$SUMMARY_FILE"
+elif [[ ! -d TermiPad.xcodeproj ]]; then
+    echo "  TermiPad.xcodeproj not found and xcodegen is missing — install xcodegen" >&2
+    exit 69
 fi
 
 xcodebuild \
@@ -132,8 +135,32 @@ if [[ $MAKE_DMG -eq 1 ]]; then
     if [[ -f "$APP_PATH/Contents/Info.plist" ]]; then
         VOLUME_NAME="TermiPad $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Contents/Info.plist" 2>/dev/null || echo dev)"
     fi
-    hdiutil create -ov -format UDZO -fs HFS+ -srcfolder "$APP_PATH" -volname "$VOLUME_NAME" "$DMG_PATH" 2>&1 | tee -a "$SUMMARY_FILE"
-    echo "  DMG: $DMG_PATH" | tee -a "$SUMMARY_FILE"
+    APP_ICON="$APP_PATH/Contents/Resources/AppIcon.icns"
+    if [[ ! -f "$APP_ICON" ]]; then
+        echo "  ❌ $APP_ICON is missing — the app has no icon, so the DMG would show a blank one" >&2
+        exit 65
+    fi
+    # The window that opens: the app, and a shortcut to Applications to drag it onto.
+    STAGING="$OUTPUT_DIR/dmg-staging"
+    rm -rf "$STAGING"
+    mkdir -p "$STAGING"
+    ditto "$APP_PATH" "$STAGING/TermiPad.app"
+    ln -s /Applications "$STAGING/Applications"
+    # The opened disk shows the app icon: .VolumeIcon.icns plus the custom-icon flag on the volume.
+    cp "$APP_ICON" "$STAGING/.VolumeIcon.icns"
+    RW_DMG="$OUTPUT_DIR/TermiPad-rw.dmg"
+    hdiutil create -ov -format UDRW -fs HFS+ -srcfolder "$STAGING" -volname "$VOLUME_NAME" "$RW_DMG" 2>&1 | tee -a "$SUMMARY_FILE"
+    MOUNT_POINT="$(mktemp -d)"
+    hdiutil attach "$RW_DMG" -nobrowse -noautoopen -mountpoint "$MOUNT_POINT" >/dev/null
+    SetFile -a C "$MOUNT_POINT"
+    hdiutil detach "$MOUNT_POINT" >/dev/null
+    rmdir "$MOUNT_POINT" 2>/dev/null || true
+    hdiutil convert "$RW_DMG" -ov -format UDZO -o "$DMG_PATH" 2>&1 | tee -a "$SUMMARY_FILE"
+    rm -f "$RW_DMG"
+    rm -rf "$STAGING"
+    # The .dmg file itself shows the app icon in Finder too.
+    osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$APP_ICON'), '$DMG_PATH', 0)" >/dev/null
+    echo "  DMG: $DMG_PATH (app icon on the file and the opened disk, with an Applications shortcut)" | tee -a "$SUMMARY_FILE"
 fi
 
 # ---- 4) notarytool notarization (gated on the profile) ----

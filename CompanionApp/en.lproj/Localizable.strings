@@ -1,0 +1,10 @@
+/* The keys are the English text. This file only tells iOS that the app has English, so that phones set to
+   neither language get English rather than Chinese. */
+
+/* Fixed tasks are named by the Mac in the Mac's language; these are the names from a Mac set to Chinese. */
+"运行项目的 Swift Package 单元测试。" = "Run the project's Swift Package unit tests.";
+"编译项目的 Swift Package。" = "Build the project's Swift Package.";
+"只读检查 Swift Package 描述，不修改任何文件。" = "Read-only inspect the Swift Package description, no file modification.";
+"运行 TermiPad 的集中 macOS 验证脚本。" = "Run TermiPad's one-shot macOS verification script.";
+"交互演示：脚本会提问，在手机上选择回答。" = "Interaction demo: script asks, answer on the phone.";
+"从项目定义生成本地 Xcode 工程。" = "Generate the local Xcode project from the project definition.";

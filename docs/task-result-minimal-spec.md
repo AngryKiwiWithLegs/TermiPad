@@ -2,28 +2,28 @@
 
 **Source:** Aligned with row 4 of `docs/t0-development-preparation-checklist.md` §4, "Minimal result spec — prevents stdout/stderr from being piped indiscriminately to the phone or an agent — structured status and summary fields are audited one by one".
 
-**Status:** Takeover commit 1.4 (2026-08-29, zcode). This document makes the return allowlist explicit for the 3 enums in `Sources/TaskIntent.swift` (`TaskIntentState` / `TaskExecutionState` / `TaskRejectionReason` / `TaskExecutionRejectionReason`).
+**Status:** Current for MCP. The paired phone may additionally receive the task output described in §3.
 
-**Scope:** When any T0 workbench, T1 executor read, T2 MCP bridge, or future PWA/Telegram/iPhone entry reads a task result, it may return **only** the allowlisted fields in §2 of this document. It must **not** return commands, paths, variables, stdout, or stderr.
+**Scope:** When the T0 workbench, a T1 executor read, or the T2 MCP bridge reads a task result, it may return **only** the allowlisted fields in §2 of this document. It must **not** return commands, paths, variables, stdout, or stderr.
 
 ## 1. State Enums (from `Sources/TaskIntent.swift`)
 
-| Enum | Lines | Number of values | Purpose |
-|---|---|---|---|
-| `TaskIntentState` | 25-32 | 6 | State machine of a proposal at the policy layer: `pendingReview` / `approved` / `rejected` / `expired` / `revoked` / `cancelled` |
-| `TaskExecutionState` | 35-44 | 8 | Execution lifecycle returned by the executor: `notStarted` / `running` / `succeeded` / `failed` / `timedOut` / `stopped` / `startRejected` / `startFailed` |
-| `TaskRejectionReason` | 55-65 | 9 | Policy-layer rejection paths: `unknownTaskKind` / `projectScopeUnavailable` / `localReviewRequired` / `reviewWindowExpired` / `riskNotPermitted` / `nonceReplayed` / `taskExpired` / `taskNotPending` / `taskCancelled` |
-| `TaskExecutionRejectionReason` | 46-53 | 6 | Execution-layer paths where "start" is rejected: `intentNotApproved` / `intentExpired` / `taskAlreadyStarted` / `projectScopeUnavailable` / `taskDefinitionUnavailable` / `taskPreflightFailed` |
+| Enum | Number of values | Purpose |
+|---|---|---|
+| `TaskIntentState` | 6 | State machine of a proposal at the policy layer: `pendingReview` / `approved` / `rejected` / `expired` / `revoked` / `cancelled` |
+| `TaskExecutionState` | 8 | Execution lifecycle returned by the executor: `notStarted` / `running` / `succeeded` / `failed` / `timedOut` / `stopped` / `startRejected` / `startFailed` |
+| `TaskRejectionReason` | 9 | Policy-layer rejection paths: `unknownTaskKind` / `projectScopeUnavailable` / `localReviewRequired` / `reviewWindowExpired` / `riskNotPermitted` / `nonceReplayed` / `taskExpired` / `taskNotPending` / `taskCancelled` |
+| `TaskExecutionRejectionReason` | 6 | Execution-layer paths where "start" is rejected: `intentNotApproved` / `intentExpired` / `taskAlreadyStarted` / `projectScopeUnavailable` / `taskDefinitionUnavailable` / `taskPreflightFailed` |
 
 ## 2. Minimal Result Allowlist (which fields each state may return)
 
-### 2.1 `TaskIntent` Core Fields (`Sources/TaskIntent.swift:127-199`)
+### 2.1 `TaskIntent` Core Fields (`Sources/TaskIntent.swift`)
 
 | Field | Returnable | Red line |
 |---|---|---|
 | `id` | ✅ | An opaque UUID is enough; internal incrementing IDs are **not** returned |
 | `projectScopeID` | ✅ | Same as above |
-| `kindRawValue` | ✅ | Must be ∈ `TaskKind.allCases` (a fixed 3) |
+| `kindRawValue` | ✅ | Must be ∈ `TaskKind.allCases` |
 | `riskRawValue` | ✅ | `low` / `standard` |
 | `stateRawValue` | ✅ | One of the 6 enum values |
 | `nonce` | ✅ | Used only for local replay-defense auditing; **not** returned to the user |
@@ -38,20 +38,20 @@
 | `executionExitCode` | ✅ | Integer 0-255 |
 | `executionRejectionReasonRawValue` | ✅ | One of the 6 enum values (if execution was rejected) |
 
-### 2.2 `TaskProjectScope` Fields (`Sources/TaskIntent.swift:68-90`)
+### 2.2 `TaskProjectScope` Fields (`Sources/TaskIntent.swift`)
 
 | Field | Returnable | Red line |
 |---|---|---|
 | `id` | ✅ | |
-| `displayName` | ⚠️ **Metadata only** | `Sources/TaskMCPBridge.swift:127-128` already truncates it to 80 characters and **replaces `\n` with a space** (prevents log injection) |
+| `displayName` | ⚠️ **Metadata only** | `Sources/TaskMCPBridge.swift` already truncates it to 80 characters and **replaces `\n` with a space** (prevents log injection) |
 | `rootPath` | ❌ **Never** | macOS paths and the user's project structure — **never leave this Mac** |
 | `isRevoked` | ✅ | Boolean |
 | `createdAt` | ✅ | |
 | `revokedAt` | ✅ | |
 
-**Fields T2 MCP actually returns** (`LocalMCPScopeSummary` at `Sources/TaskMCPBridge.swift:130-140`): only `scopeID` / `displayName` (80 char) / `status` (3 enum values: `revoked` / `available` / `unavailable`). **`rootPath` is not in this struct**.
+**Fields T2 MCP actually returns** (`LocalMCPScopeSummary` at `Sources/TaskMCPBridge.swift`): only `scopeID` / `displayName` (80 char) / `status` (3 enum values: `revoked` / `available` / `unavailable`). **`rootPath` is not in this struct**.
 
-### 2.3 Fields in the Actual T2 MCP Response (`Sources/TaskMCPBridge.swift:201-211` `summary(for:)`)
+### 2.3 Fields in the Actual T2 MCP Response (`Sources/TaskMCPBridge.swift` `summary(for:)`)
 
 | Field | Type | Purpose |
 |---|---|---|
@@ -70,18 +70,20 @@
 
 | Data | Never sent out | Source |
 |---|---|---|
-| **`rootPath` / `workingDirectoryPath`** | A path is the user's identity | `Sources/TaskIntent.swift:71`, `Sources/TerminalTool.swift:423` |
-| **`commandTemplate` / `executablePath`** | A command is execution capability | `Sources/TerminalTool.swift:421-424` |
-| **`variableValuesJSON`** | Variable values contain tokens / credentials | `Sources/TerminalTool.swift:443` |
-| **`customIconFilename`** | Path of a locally controlled PNG | `Sources/TerminalTool.swift:432` |
-| **`iconURLString`** | Never written, never backfilled (`Sources/TerminalTool.swift:433`) | `Sources/BackupService.swift:48,71,101` |
-| **`Process.standardOutput` / `standardError`** | Any task output | `Sources/TaskExecutionService.swift:139-141` blocks it with `FileHandle.nullDevice` |
-| **API Key** | Keychain only | `Sources/KeychainStore.swift:6` |
-| **Full stdout/stderr** | Never persisted, never returned | `Sources/TaskExecutionService.swift:139-141` + §2.3 of this document |
+| **`rootPath` / `workingDirectoryPath`** | A path is the user's identity | `Sources/TaskIntent.swift`, `Sources/TerminalTool.swift` |
+| **`commandTemplate` / `executablePath`** | A command is execution capability | `Sources/TerminalTool.swift` |
+| **`variableValuesJSON`** | Variable values contain tokens / credentials | `Sources/TerminalTool.swift` |
+| **`customIconFilename`** | Path of a locally controlled PNG | `Sources/TerminalTool.swift` |
+| **`iconURLString`** | Never written, never backfilled (`Sources/TerminalTool.swift`) | `Sources/BackupService.swift,71,101` |
+| **`Process.standardOutput` / `standardError`** | Any task output | Never goes to MCP, disk, backups, or diagnostics. Exception: the paired phone, see below |
+| **API Key** | Keychain only | `Sources/KeychainStore.swift` |
+| **Full stdout/stderr** | Never persisted; never returned over MCP | `Sources/TaskExecutionService.swift` + §2.3 of this document |
+
+**The paired phone is the exception (M2b, M4).** Unless Task Output Visibility in Settings is minimal, the Mac keeps the end of a task's output in memory (at most 32 KB and 400 lines, for at most 10 minutes) and sends it to the paired phone, with common key and token patterns masked. Terminals (M6) are separate and not masked.
 
 ## 4. Audit Event Mapping (commit 1.4 also adds 2)
 
-`DiagnosticEventKind` at `Sources/DiagnosticsService.swift:6-43` contains 45 events. Those related to the task domain:
+`DiagnosticEventKind` at `Sources/DiagnosticsService.swift` lists every event. Those related to the task domain:
 
 | Event | Trigger location | Audit meaning |
 |---|---|---|

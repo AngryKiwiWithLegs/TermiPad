@@ -25,10 +25,20 @@ enum PairedDeviceOperation: String, Codable, CaseIterable, Sendable {
     case closeTaskStream
     /// M4-3: return of the interaction choice (taskIntentID + interactionSelection).
     case respondInteraction
+    // M6 remote terminal (docs/m6-remote-terminal.md). All require the daily remote window.
+    // attachTerminal turns its connection into a long-lived two-way one: the Mac pushes MobileTerminalFrame,
+    // the phone sends terminalInput / terminalResize / closeTerminal on that same connection.
+    case listTerminals
+    case openTerminal
+    case attachTerminal
+    case terminalInput
+    case terminalResize
+    case closeTerminal
 }
 
-/// Minimal payload of an iPhone → Mac request. The field set is a product red line (minimal data return):
-/// no commit may add a command/path/parameter/environment field —
+/// Minimal payload of an iPhone → Mac request. No operation takes a command, path, parameter, or environment
+/// field. The one exception to "the phone cannot send free-form input" is M6's terminalInput: keystrokes for a
+/// terminal session, accepted only while the daily remote window is open.
 /// MobilePairingProtocolTests locks down the encoded key set.
 /// M2b increment (docs/m2b-remote-task-console-design.md §3.1): the three task reference
 /// fields are all UUIDs / allowlisted enum strings and only meaningful for task operations —
@@ -48,6 +58,16 @@ struct MobilePairingRequest: Codable, Sendable, Equatable {
     var streamResumeOffset: Int? = nil
     /// M4-3: the option selected at the interaction point (used by respondInteraction).
     var interactionSelection: String? = nil
+    /// M6: the terminal session an operation refers to (attachTerminal resumes at streamResumeOffset).
+    var terminalID: UUID? = nil
+    /// M6: raw keystrokes (base64 in JSON), terminalInput only.
+    var terminalInput: Data? = nil
+    /// M6: screen size of the phone. On requestLaunch it also says "this phone can show terminals".
+    var terminalCols: Int? = nil
+    var terminalRows: Int? = nil
+
+    /// Upper limit of one terminalInput; longer pastes are split by the phone.
+    static let maximumTerminalInputBytes = 16 * 1024
 }
 
 /// Mac → iPhone tool catalog entry: the phone is only allowed to see these 4 fields.
@@ -147,6 +167,8 @@ struct MobileLaunchResponse: Codable, Sendable, Equatable {
     let status: Status
     /// One-sentence plain-language reason on rejection (fixed enum copy, contains no tool data).
     let reason: String?
+    /// M6: the terminal session the tool runs in; nil when it was handed to the Mac's terminal app.
+    var terminalID: UUID? = nil
 }
 
 // MARK: - M2b task session return data (docs/m2b-remote-task-console-design.md §3.2)
@@ -247,6 +269,57 @@ struct MobileStreamInteraction: Codable, Sendable, Equatable {
     let prompt: String
     /// Fixed options (declared by the task definition, not generated at runtime).
     let options: [String]
+}
+
+// MARK: - M6 remote terminal (docs/m6-remote-terminal.md)
+
+struct MobileTerminalSummary: Codable, Sendable, Equatable, Identifiable {
+    let id: UUID
+    let title: String
+    let startedAt: Date
+    let isRunning: Bool
+    let exitCode: Int?
+}
+
+/// Reply to listTerminals, openTerminal, and a closeTerminal sent on its own connection.
+struct MobileTerminalResponse: Codable, Sendable, Equatable {
+    enum Status: String, Codable, Sendable {
+        case accepted
+        case rejected
+    }
+
+    let status: Status
+    var reason: String? = nil
+    /// openTerminal: the new session.
+    var terminalID: UUID? = nil
+    /// listTerminals: every session the Mac holds.
+    var terminals: [MobileTerminalSummary]? = nil
+}
+
+/// Pushed by the Mac on an attached connection.
+struct MobileTerminalFrame: Codable, Sendable, Equatable {
+    enum Kind: String, Codable, Sendable {
+        /// Raw terminal bytes. Not redacted: replacing text inside a terminal stream corrupts the screen.
+        case output
+        /// The session's size changed (another viewer is operating it).
+        case size
+        /// The program ended; no more output follows.
+        case ended
+        /// The Mac is ending this connection on purpose (window closed, device revoked); do not reconnect.
+        case disconnected
+    }
+
+    let kind: Kind
+    /// output: absolute offset of the first byte. A jump means older output was dropped.
+    var offset: Int? = nil
+    var bytes: Data? = nil
+    var cols: Int? = nil
+    var rows: Int? = nil
+    var exitCode: Int? = nil
+    var reason: String? = nil
+
+    /// Keeps the base64 + JSON + encryption overhead far below the 64 KB frame limit.
+    static let maximumOutputBytes = 8 * 1024
 }
 
 /// Persisted phone-side credentials (formerly a private CompanionApp type, moved into the shared protocol layer in M2a —

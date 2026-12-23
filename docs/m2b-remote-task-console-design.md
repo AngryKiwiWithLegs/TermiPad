@@ -1,6 +1,8 @@
 # M2b remote task session design — a zcode-standard experience on the phone + four defense lines against theft
 
-**Status:** Design review draft (2026-09-09). Review first, then implement; this document claims no capability as implemented.
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
+**Status:** Implemented. This is the original design from 2026-09-09. See `docs/README.md` for what is current.
 
 **Parent documents:** `docs/product-roadmap.md` §5 stage 5 (M2) and the mobile entry decision in §8; `docs/m2-secure-remote-session-design.md` (the M2a tunnel — reused unchanged as this batch's transport layer); `docs/m0-m1-mobile-entry-design.md` (pairing/encryption/revocation layer).
 

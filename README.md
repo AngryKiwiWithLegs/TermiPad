@@ -1,39 +1,60 @@
 # TermiPad
 
-**TermiPad** is a native macOS launcher for terminal tools: it organizes the CLI tools you installed yourself and use interactively into a searchable, categorized library you can launch with one click.
+**TermiPad** is a native macOS app that turns the command-line tools you installed yourself into a searchable wall of icons you launch with one click. Its iPhone companion lets you launch those tools, follow tasks, and see and operate terminals on your Mac from your phone. Both are official parts of the product.
 
-> This repository is a private development build. The project is still being polished ahead of a public release; do not write API keys into the source or commit them to the repository.
+> This is a development build: there is no signed download and no published release yet. You build it yourself with Xcode. The repository is public, so never commit API keys or personal data.
 
-## What works today
+- [What the Mac app does](#what-the-mac-app-does)
+- [What the iPhone companion does](#what-the-iphone-companion-does)
+- [Build and run](#build-and-run)
+- [First use](#first-use)
+- [Remote terminal](#remote-terminal)
+- [Data, network, and permissions](#data-network-and-permissions)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [All documents](docs/README.md)
 
-| Capability | Current behavior |
+## What the Mac app does
+
+| Page or feature | What you can do |
 |---|---|
-| Candidate discovery | Scans `$PATH` and common third-party install directories; new commands go to the **Review Inbox** first and never pollute the tool wall automatically. |
-| Manual curation | Accept, ignore, or restore candidates; add tools manually, and edit, hide, restore, or delete accepted tools. |
-| Frequent tools | Favorite a tool from its card's context menu; the left sidebar offers "Favorites" and "Recent" (sorted by last successful launch), both stored only on this Mac. |
-| Quick access | The menu bar status item and the "Tools" menu open the library, Favorites, Recent, discovery, and manual add; `⌘1`, `⌘2`, `⌘3`, `⇧⌘D`, and `⇧⌘N` are supported. |
-| Project Discovery Preview | Off by default; only when the user explicitly enables it and refreshes manually does it read a fixed public GitHub CLI repository query, using locally explainable ranking and an ETag cache. It is not an official GitHub trending list or a security rating, and it never installs software, generates commands, adds projects automatically, or uploads local tool data. |
-| Update checks | Off by default; reads the configured HTTPS JSON version feed only when the user triggers it manually, and never downloads, installs, or executes an update. |
-| iCloud sync | Explicitly disabled by default. It will be implemented only after an Apple Developer team, a CloudKit container, a conflict policy, and two-device verification are in place; see [`docs/icloud-sync-design-gate.md`](docs/icloud-sync-design-gate.md). |
-| Command templates | Supports `{{variable_name}}` placeholders; on first launch it asks for the variables, shows a command preview, and saves the defaults on this Mac. |
-| Working directory | Choose a local working directory per tool; at launch the command is only wrapped in a shell-escaped `cd --` prefix, and if the directory is gone you are taken straight to editing to fix it, with no probing command run. |
-| Terminal launching | Choose Terminal.app, iTerm, Warp, or "Copy Command Only" in Settings. Warp uses the conservative approach of opening the app and copying the command. |
-| Tool health | For the recorded absolute executable path, only existence and execute permission are checked; if the path is no longer valid, launching is blocked and an edit-to-fix entry is offered directly, with no check command run. |
-| Enrichment | Optional GitHub README lookup and AI summarization; network enrichment is off by default, and on failure the local command and manual editing remain available. The AI API key is stored only in the macOS Keychain. |
-| Icons | By default uses locally built-in, differentiated semantic icons with a stable gradient fallback; you can pick a local image as a custom icon. The chosen image is copied into a controlled local PNG directory; GitHub owner avatars are never downloaded or shown. |
-| Local storage | Tools, candidates, categories, hidden state, command templates, and variable values are stored in a local SwiftData container. |
+| **Tool library** | Click an icon to launch a tool. Search, filter by category, and right-click a tile to favorite, edit, or hide it. Rest the pointer on a tile for a short note on its purpose and how to start. |
+| **Favorites, Recent, Hidden** | Separate sidebar lists. Recent is sorted by the last successful launch; copying a command does not count as a launch. |
+| **Discover Tools** | Scans `$PATH` and common third-party install folders. New commands go to the **Review Inbox**, where you accept, ignore, or restore them; nothing reaches the wall by itself. A tool you delete can be found again by the next scan. |
+| **Manual tools** | Add a tool by name, path, and command, and edit or delete it later. **Cancel** in the editor discards what you changed, except the working folder and custom image, which are saved when you choose them. |
+| **Command templates** | Write `{{name}}` for anything to fill in. TermiPad asks for the values, shows the final command, and remembers them on this Mac. |
+| **Working folder** | Choose a folder per tool; the command then starts there. If the folder is gone, TermiPad takes you to the editor instead of launching. |
+| **Tool health** | Checks only that the recorded executable exists and may run. If not, the launch is blocked and you are offered the editor. |
+| **Terminal choice** | Terminal.app, iTerm, Warp (opens it and copies the command), or copy only. |
+| **Icons** | Built-in icons for known tools, a stable generated icon for others, a picker, or your own image. Nothing is downloaded. |
+| **Menu bar and shortcuts** | Library `⌘1`, Favorites `⌘2`, Recent `⌘3`, Discover `⇧⌘D`, Add `⇧⌘N`, also in the **Tools** menu and the menu bar icon. They reopen the window if it is closed. |
+| **Remote Terminals** | Terminals run by TermiPad, shared live with the paired phone. See [Remote terminal](#remote-terminal). |
+| **Local Task Workbench** | Runs a fixed list of project tasks (`swift test`, `swift build`, `swift package describe`, `xcodegen generate`, the verification script, and an interaction demo) in a folder you registered, after you approve each one in a 15-minute review window. Tasks can be stopped and time out. |
+| **Local MCP** | Off by default. Lets an agent on the same Mac list the fixed tasks and propose one for your review. It cannot approve or run anything. See the [MCP guide](docs/t2-local-mcp-user-guide.md). |
+| **Project Discovery Preview** | Off by default. Reads a fixed public GitHub query when you refresh it. It installs nothing and adds nothing to your library. |
+| **Install Review & Environment** | Shows the exact command for a few reviewed Homebrew formulas and hands it to your terminal only after you confirm. The environment report runs `--version` for six package managers when you click Check. |
+| **Enrichment** | Off by default. Looks up a tool's GitHub README and can summarize it with your own AI service. It may add a description and a category; it never changes a command. |
+| **Backup** | Export and import a JSON backup, with a preview before merging. Importing never deletes anything. |
+| **Diagnostics** | Export or clear a local event log that contains only event types, times, terminal names, and counts. |
+| **Update check** | Off by default. Asks this repository's GitHub releases only when you click; it never downloads or installs. See the [contract](docs/update-check-contract.md). |
+| **Language and appearance** | English (default) and 简体中文; System, Light, and Dark. Both switch at once, from the 中文 | EN switch and the appearance menu in the toolbar, or from Settings. |
 
-## Running locally
+If the database cannot be opened, TermiPad leaves it untouched, opens an empty recovery library, and lets you import a backup.
 
-### Prerequisites
+## What the iPhone companion does
 
-- macOS 14 or later.
-- Xcode 15 or later.
-- Use **macOS / My Mac** as the run destination; do not choose an iPhone or iPad simulator.
+| Tab | What you can do |
+|---|---|
+| **Tools** | Pair with a Mac, see the tools you allowed for the phone, and launch one. |
+| **Terminals** | List, open, operate, and end terminals on the Mac, with a key bar for Esc, Ctrl, Tab, and arrows, text size, and rotation. Needs today's remote window. |
+| **Task Sessions** | Follow launches and tasks, answer a task's question, and stop a task. How much output is shown is set on the Mac. |
+| **New Task** | Submit one of the fixed tasks for a project folder registered on the Mac. |
 
-### Recommended: generate the Xcode project from the project definition
+The app asks for Face ID or the passcode when it starts and after more than 30 seconds in the background. Its text follows the iPhone's language (English or Simplified Chinese). Installing, pairing, use away from home, and troubleshooting are in the [iPhone guide](docs/iphone-guide.md).
 
-The project includes `project.yml`, which generates a native project with unit tests and macOS UI tests.
+## Build and run
+
+You need macOS 14 or later, a full Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The project is developed with Xcode 26. The companion needs iOS 16 or later.
 
 ```bash
 brew install xcodegen
@@ -42,148 +63,91 @@ xcodegen generate
 open TermiPad.xcodeproj
 ```
 
-In the Xcode toolbar choose **TermiPad > My Mac**, then press `Command + R`. The first run explains the boundaries of scanning, data, local terminal automation, and optional network enrichment; confirm, then use "Discover Tools". After the first scan, open the **Review Inbox** in the left sidebar to confirm which tools to accept.
+In Xcode choose **TermiPad > My Mac** and press `⌘R`. Run `xcodegen generate` again after pulling changes.
 
-### Swift Package
-
-You can also open the package definition directly:
+The project signs with the maintainer's Apple team so that the Keychain keeps trusting a rebuilt app. If Xcode reports a missing certificate, choose your own team under **Signing & Capabilities**, or build without one:
 
 ```bash
-cd TermiPad
-open Package.swift
+xcodebuild -project TermiPad.xcodeproj -scheme TermiPad -destination 'platform=macOS' -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
 ```
 
-You must still choose **My Mac** in Xcode. The package route suits source browsing and basic builds; for the full UI automation tests, use the generated `.xcodeproj`.
+Without a certificate macOS may ask again for Keychain access after each rebuild. The iPhone app always needs a team; see the [iPhone guide](docs/iphone-guide.md).
 
-## Workflow
+## First use
 
-```text
-Local tools: Discover Tools → accept in the Review Inbox → (optional) GitHub / AI enrichment → click the icon
-→ fill in the form if the template has variables → run in your preferred terminal or copy the command
+1. Read the welcome page and click **Get Started**.
+2. Click **Discover Tools**, then accept what you want in the **Review Inbox**. System commands, Apple's developer tools, package managers, and background services are left out.
+3. Choose your terminal in **Settings**.
+4. Click a tool. The first time, macOS asks whether TermiPad may control Terminal.app or iTerm. If you decline, TermiPad copies the command instead; you can allow it later in **System Settings → Privacy & Security → Automation**.
 
-Project Discovery Preview: off by default → the user refreshes public repository metadata manually → review the project and its official channels yourself
-(browse only; it does not install software, generate commands, or add anything to the library)
-```
+Values you enter for `{{name}}` are quoted for the shell, so spaces and quotes cannot change the command. Example: `claude --model {{model}} {{prompt}}`.
 
-## First launch, data, and network boundaries
+The window opens in the left half of the main display the first time and then keeps the place you give it.
 
-On first launch TermiPad states the following explicitly: scanning only checks PATH and common third-party install directories, and excludes macOS system directories, Apple Command Line Tools, the Xcode toolchain, package managers, service processes, and script parts; new commands go to the Review Inbox first and are never added to the tool wall automatically; tools, categories, templates, and variable values are stored on this Mac by default; GitHub / AI network enrichment is optional and off by default. A terminal command is handed to the chosen terminal only after you click a tool.
+## Remote terminal
 
-From **Settings** in the library's left sidebar, or **TermiPad → Settings… → AI Service** in the macOS menu bar, you can set an OpenAI Chat Completions-compatible service URL, model, and API key. The API key is written only to the macOS Keychain, never to UserDefaults or the repository; after you remove the API key, the app falls back to local descriptions and manual editing. GitHub enrichment accepts only the built-in official repository mapping or a high-confidence name match; low-confidence search results are never written to a tool automatically. AI may only add a purpose description and a category and **never rewrites the launch command**; a GitHub repository owner's avatar is not treated as the tool's official icon either, so icons keep coming from the local catalog or the stable fallback.
+1. On the Mac, open **Settings** and turn on local network pairing. Pair the iPhone on the same Wi-Fi. To use it away from home, also turn on remote access, which uses your own Tailscale network.
+2. Before you leave, open **Today's Remote Window** with Touch ID or your password.
+3. On the phone, open **Terminals**, start a terminal, and type. Launching a tool from the phone also opens it in a terminal.
 
-From **Settings → Backup & Restore** in the left sidebar, or **TermiPad → Settings… → Backup & Restore** in the menu bar, you can export a versioned JSON backup, or import a backup from another Mac and preview the merge first. A backup contains tools, candidates, categories, local icon metadata, installation source, GitHub match evidence, favorite state, last launch time, and command templates; **API keys are never exported**, and saved variable values are excluded by default and included only when the user explicitly checks the option. A custom image the user chose is stored only in the controlled local directory and is not exported as a JSON path or binary content; when restoring on another Mac it safely falls back to the local icon strategy. Per-tool working directories are likewise stored only on this Mac and are not written as JSON paths into backups or diagnostic packages; after a restore the current Mac's local preference is kept or the default launch context is used. Import merges by record ID and executable path and never deletes existing tools or candidates. For compatibility with old schema 1 backups, missing source and trust fields are derived safely from the local path; remote avatar URLs that may exist in old backups are ignored and never exported again.
+The window closes at midnight, when you close it, when pairing is turned off, or when TermiPad quits. The Mac does not fall asleep by itself while it is open, but closing the lid still puts it to sleep.
 
-The Review Inbox shows each command's local installation source. After accepting a tool, **Edit Tool → Source & Trust** shows which kind of local directory it came from, whether it went through the official GitHub mapping or a high-confidence name match, the linked repository, and the match score. Commands the user edited manually keep priority and are never overwritten by remote enrichment.
+**What you are allowing.** A terminal gives the phone everything you can do on the Mac, and its output is not redacted. The window stays open while the Mac is locked, so a paired phone that has passed Face ID or its passcode can operate the locked Mac. To end access whenever the Mac locks, turn off **Keep terminals available while the Mac is locked** before opening the window. Revoke a lost phone in Settings; it is disconnected at once.
 
-In **Settings → Diagnostics & Support** the user can deliberately export a local JSON diagnostic package or clear the records. Diagnostics contain only fixed event categories, timestamps, terminal names, and counts; they **never** contain tool names, executable paths, commands, variable values, API keys, or GitHub content. The diagnostic package is never uploaded automatically and never touches the network.
+Only terminals started by TermiPad appear, not windows of other terminal apps. The full design and security model are in [docs/m6-remote-terminal.md](docs/m6-remote-terminal.md).
 
-In **Settings → Update Checks** the user can opt in to a manual HTTPS version check. TermiPad ships with no preset update feed and never downloads, installs, or executes any update; even when a new version is found, the user still reads the notes and obtains it through a separate distribution process. The JSON format and the full boundaries are in [`docs/update-check-contract.md`](docs/update-check-contract.md).
+**Status:** tested automatically, in the iPhone simulator, and on a real iPhone on 2026-12-21; locking the Mac, closing the window and revoking the device are not yet tried on a real iPhone ([details](docs/m6-remote-terminal.md#7-acceptance-on-a-real-iphone)).
 
-## Terminal preference
+## Data, network, and permissions
 
-From **Settings** in the left sidebar, or **TermiPad → Settings…** in the macOS menu bar:
+- Tools, candidates, variable values, and tasks are stored only on this Mac. There is no account and no iCloud sync.
+- API keys and phone pairing keys are stored only in the Keychain. They never enter backups or diagnostics.
+- Backups leave out saved variable values unless you tick the option, and always leave out working folders, custom images, phone permissions, and tasks.
+- Nothing goes online by itself. The optional connections are GitHub lookups, your AI service, project discovery, and the update check.
+- Phone access is off until you turn it on. The Mac listens on the local network only while pairing is on, and for Tailscale only on an internal address. Nothing is open to the internet, and Tailscale Funnel is never used.
+- A phone launch is confirmed on the Mac unless you allowed the tool for a session or opened today's remote window. Saved commands, paths, and variable values are never sent to the phone; a terminal is the exception, because it shows whatever is on its screen.
+- Phone pairing writes technical events to `~/Library/Logs/termipad-pairing.log`.
 
-- **Terminal.app**: runs the command in a new tab or window via AppleScript.
-- **iTerm**: writes the command into the current session; creates a default window if none is open.
-- **Warp**: opens Warp and copies the full command so the user can review it and paste it to run.
-- **Copy Command Only**: opens no terminal and only copies the final command to the clipboard.
-
-### macOS Automation permission
-
-The first time you use one-click launch with **Terminal.app** or **iTerm**, macOS may ask whether TermiPad may control the chosen terminal. This is a system privacy mechanism the app cannot bypass. Choose Allow in the prompt; if you denied it earlier, go to **System Settings → Privacy & Security → Automation** and enable the corresponding Terminal.app or iTerm under TermiPad.
-
-If the permission has not been granted yet, TermiPad does not discard the command you filled in or rendered: it copies the command to the clipboard automatically and shows the explicit authorization path above. After granting permission, click the tool again to continue with one-click launch.
-
-## Command templates
-
-Write anything the user must fill in as `{{variable_name}}`, for example:
-
-```text
-claude --model {{model}} {{prompt}}
-```
-
-TermiPad shows a form before launching. Variable values are shell-escaped with POSIX single quotes so that spaces or quotes cannot accidentally change the command structure; the user should still confirm the final command and its effects before running it.
-
-## Automated verification
-
-On a Mac, prefer running the following one-step verification script:
+## Testing
 
 ```bash
-cd ~/TermiPad
-./scripts/verify-macos.sh
+swift test                          # unit tests
+./scripts/verify-macos.sh --skip-ui # plus source checks and the app build
+./scripts/verify-macos.sh           # plus the macOS UI tests
 ```
 
-The script regenerates the `.xcodeproj`, then runs Swift Package manifest validation, unit tests, and the `xcodebuild` build in order, and verifies the local signature of the test Runner before the UI smoke tests. Each run's logs, `.xcresult`, exportable UI screenshots, and summary are written to `.verification/`. To quickly check only the core logic and the build, run `./scripts/verify-macos.sh --skip-ui`.
+The full script also needs no developer certificate. Its UI tests take over the mouse and keyboard for several minutes, so leave the Mac alone and the screen unlocked; they use in-memory data and neither your library nor your Keychain. macOS asks for your password or Touch ID before the first UI test; the account that runs them must stay on screen. They cover tools, discovery, backup and restore, diagnostics, working folders and icons, the task workbench, and a terminal, but not the launch in Terminal or iTerm, today's remote window, or a real iPhone. Logs, results, and screenshots go to `.verification/<time>/`.
 
-The GitHub Actions workflow includes:
-
-1. Swift unit tests: scan filtering, categorization, command variables, and icon fallback.
-2. `xcodebuild` macOS build.
-3. macOS UI smoke test: completes the first-run trust onboarding, checks the main controls, and archives the `.xcresult` and screenshots.
-
-Cloud runs of GitHub Actions are currently blocked by an account-level billing/quota limit; once that is resolved, the workflow resumes the verification above automatically.
-
-### Release artifact check
-
-`./scripts/verify-macos.sh` only verifies development builds; it does not and cannot replace Developer ID signing and Apple notarization. On an archived, signed `.app`, you can run the following script to archive evidence of the signature, Hardened Runtime, entitlements, and (optionally) Gatekeeper/ticket checks:
+The script builds only the Mac app. To check the companion:
 
 ```bash
-cd ~/TermiPad
-./scripts/verify-release-artifact.sh "/path/to/TermiPad.app"
-# After notarization is complete and the ticket is stapled:
-./scripts/verify-release-artifact.sh "/path/to/TermiPad.app" --require-notarization
+xcodebuild -project TermiPad.xcodeproj -scheme TermiPadCompanion -destination 'generic/platform=iOS Simulator' build
 ```
 
-The script does **not** sign, upload for notarization, or publish software; it only audits an already-built release artifact and writes the evidence to `release-evidence/`. The requirements for a formal release are in [`docs/private-beta-release-audit.md`](docs/private-beta-release-audit.md).
+GitHub Actions runs the Mac checks for pull requests and for pushes to `master`.
+
+For a signed release, `scripts/release-build.sh` and `scripts/verify-release-artifact.sh` exist, but no Developer ID certificate is available yet; see [docs/release-build.md](docs/release-build.md).
 
 ## Project structure
 
 ```text
 TermiPad/
-├── scripts/verify-macos.sh      # one-step local macOS verification
-├── scripts/verify-release-artifact.sh # evidence check for a signed release artifact
-├── Sources/
-│   ├── TerminalTool.swift       # SwiftData tool and candidate models
-│   ├── ToolScanner.swift        # scanning of PATH and common ecosystem paths
-│   ├── CommandTemplate.swift    # {{variable}} parsing, rendering, and escaping
-│   ├── TerminalLauncher.swift   # Terminal / iTerm / Warp / clipboard launch adapters
-│   ├── LaunchpadView.swift      # native sidebar, Review Inbox, tool wall, and forms
-│   ├── PreferencesView.swift    # app preferences
-│   └── ToolIconView.swift       # differentiated icon system
-├── Tests/                       # unit tests for the core logic
-├── UITests/                     # macOS UI automation tests
-├── project.yml                  # XcodeGen native project definition
-└── .github/workflows/           # cloud builds and screenshot archiving
+├── Sources/                     # Mac app
+│   ├── TermiPadApp, LaunchpadView, PreferencesView   # windows, library, settings
+│   ├── ToolScanner, TerminalTool, CommandTemplate    # discovery, data, commands
+│   ├── TerminalLauncher, ToolHealth                  # handing commands to a terminal
+│   ├── BackupService, DataStoreRecoveryView          # backup and recovery
+│   ├── TaskIntent*, TaskExecutionService, TaskPolicyWorkbenchView   # fixed tasks
+│   ├── MCPStdIORuntime, TaskMCPBridge                # local MCP
+│   ├── PseudoTerminalProcess, TerminalSessionService, RemoteTerminalView  # terminals
+│   ├── MobilePairing*, PairedDeviceStore             # phone connection
+│   └── RemoteAllowWindow, TailnetTunnelService       # daily window, Tailscale
+├── CompanionApp/                # iPhone app; shares the protocol files in Sources/
+├── Tests/                       # unit tests
+├── UITests/                     # macOS UI tests
+├── scripts/                     # verification and release scripts
+├── docs/                        # see docs/README.md
+└── project.yml                  # XcodeGen project definition
 ```
 
-## Roadmap before the public release
-
-Before going public, formal signing and notarization, a release package review, and deeper UI tests are still needed. Icons stay in the local semantic catalog; if brand icons are ever introduced, they must use verifiable sources, explicit user control, and a local caching strategy. Detailed priorities are in the private development document `termipad_development_backlog.md`.
-
-## Language and appearance
-
-TermiPad supports an immediate in-app language switch between **English** (the default) and **简体中文** (Simplified Chinese). Use the compact **中 / EN** segmented control in the main toolbar, or open **TermiPad → Settings… → Language**. Tool names, commands, paths, and README-derived descriptions are deliberately left unchanged.
-
-The compact three-segment appearance control in the main toolbar, and **Settings → Appearance**, provides one-click access to **System**, **Light**, and **Dark**. The preference is stored locally and applied to both the main window and the Settings window.
-
-### Soft macOS appearance
-
-Light mode uses a slightly blue-grey window background and near-white content surfaces instead of large areas of pure white; dark mode uses graphite grey and layered card surfaces instead of pure black. The sidebar, content area, and tool cards share one semantic hierarchy. Switching between "System / Light / Dark" completes with an ease-in-out transition of about 0.30 seconds; if "Reduce motion" is enabled in macOS, the app respects that accessibility setting and drops the animation.
-
-### Native controls and initial window position
-
-Tool cards use a more compact `7pt` continuous corner radius, a light stroke, and a short shadow to approach the geometry of macOS content surfaces; candidate actions and the toolbar keep using the system bordered / borderedProminent control styles.
-
-On first launch TermiPad places the main window in the **left half of the main display's usable area** (avoiding the menu bar and the Dock). After that the app respects the position and size you set manually and never grabs the window again. To experience the first-launch placement again, run:
-
-```bash
-defaults delete com.termipad.app TermiPad.hasPlacedInitialMainWindow
-```
-
-The project definition has updated the Xcode upgrade check marker. After pulling the update, be sure to run `xcodegen generate` again; do not keep using the old `.xcodeproj`.
-
-### Tool tile tips and toolbar controls
-
-The language and appearance segmented controls in the main window use the regular macOS control size, with extra spacing between the two groups. A tool tile always shows only the icon and the tool name, staying compact and consistent; categories are still used for filtering in the left sidebar, internal organization, and description fallback, but take no space on the tile. When the pointer rests on any tool tile, a native macOS popover shows two short notes above the tool wall: **Purpose** says what it helps you get done, and **Getting started** says where to launch it, what to prepare, or how to continue. The notes use continuous rounded corners, a neutral light-grey material, a thin stroke, and a soft shadow, and adjust their surface contrast for light and dark appearances. Common CLIs (such as Claude, GitHub CLI, Lazygit, FFmpeg, fzf, and Terraform) get more specific local notes; a reliable README / AI summary, when available, is preferred as the purpose. Legacy background statuses such as "正在尝试 AI 增强" ("attempting AI enrichment") are no longer shown as hover tips or accessibility text.
-
-`project.yml` explicitly enables the Xcode-recommended Dead Code Stripping, User Script Sandboxing, String Catalog Symbol Generation, and Asset Symbol Extensions. After regenerating the project, the project-level "Update to recommended settings" checklist should no longer ask for these settings.
+`Package.swift` builds the Mac sources for `swift test`; the apps are built from the generated Xcode project.

@@ -1,6 +1,6 @@
 # TermiPad phase-two product value assessment
 
-**Status:** Product roadmap judgment; it does not authorize development of Telegram, a PWA, an iPhone app, or remote execution.
+**Status:** Historical assessment, **overruled by later user decisions**. It judged remote launching "not on the roadmap" and the phone app "deferred". Today the Mac tool wall and the iPhone companion with its remote terminal are both official features. The judgments on Telegram and the PWA still hold: neither has been built. See `docs/README.md` for what is current.
 
 ## Conclusion
 

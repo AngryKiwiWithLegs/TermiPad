@@ -9,11 +9,15 @@ let package = Package(
     products: [
         .executable(name: "TermiPad", targets: ["TermiPad"])
     ],
-    dependencies: [],
+    dependencies: [
+        // M6 remote terminal: terminal emulation + pseudo-terminal process (docs/m6-remote-terminal.md).
+        // Held at 1.11.x: 1.12 and later compile a Metal shader, which needs an extra Xcode component on every build machine.
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", .upToNextMinor(from: "1.11.2"))
+    ],
     targets: [
         .executableTarget(
             name: "TermiPad",
-            dependencies: [],
+            dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")],
             path: "Sources"
         ),
         .testTarget(

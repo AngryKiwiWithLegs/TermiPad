@@ -139,7 +139,7 @@ T2 passed consolidated verification on the user's real Apple Silicon Mac with Xc
 | Verified | Not yet implemented or not yet verified |
 |---|---|
 | Same-machine `stdio` JSON-RPC, the fixed protocol versions, the initialization order, and the five restricted tools. | The brand-specific configuration files or UI flows of any particular third-party MCP client. |
-| The in-app off-by-default switch, the CFMessagePort local bridge, T0 local review, and T1 minimal execution results. | The iPhone companion, PWA, Telegram, remote network sessions, HTTP MCP, or public ports. |
+| The in-app off-by-default switch, the CFMessagePort local bridge, T0 local review, and T1 minimal execution results. | MCP over the network, HTTP MCP, a PWA, or Telegram. (The iPhone companion exists but does not use MCP.) |
 | Forbidding network, XPC, arbitrary process launching, shell, PTY, terminal handoff, file browsing, and full output. | Developer ID, notarization, Gatekeeper cold start, iCloud/CloudKit, and external distribution. |
 
 Before actually connecting an MCP client next, first confirm that the client supports a local stdio configuration of "command + args", and complete a read-only walkthrough of `tools/list`, `list_task_scopes`, and `list_fixed_tasks` without calling `propose_task`. Only after these steps behave as expected should proposing one low-risk fixed task, reviewable by the user on the Mac, be considered.

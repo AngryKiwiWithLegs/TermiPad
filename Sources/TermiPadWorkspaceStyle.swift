@@ -4,7 +4,8 @@ import SwiftUI
 enum TermiPadWorkspaceMetrics {
     /// Logical point size of the 11-inch iPad Pro portrait workspace, used as the preferred baseline for the first window rather than an enforced size.
     static let iPadReferenceSize = CGSize(width: 834, height: 1_194)
-    static let minimumSize = CGSize(width: 640, height: 560)
+    // 680 wide leaves the toolbar room for its controls beside the sidebar.
+    static let minimumSize = CGSize(width: 680, height: 560)
     static let contentPanelCornerRadius: CGFloat = 18
     static let contentPanelInset: CGFloat = 12
 }

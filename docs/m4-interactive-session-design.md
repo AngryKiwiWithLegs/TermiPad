@@ -1,6 +1,8 @@
 # M4 interactive session design — a native interaction layer (not terminal emulation)
 
-**Status:** Design review draft (2026-09-17). Review first, then implement.
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
+**Status:** Implemented. This is the original design from 2026-09-17. See `docs/README.md` for what is current.
 
 **Parent documents:** `docs/product-roadmap.md` §5 stages 5-6; `docs/m3-remote-allow-window-design.md` (the daily window — the session authorization base of this design).
 

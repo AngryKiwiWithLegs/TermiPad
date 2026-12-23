@@ -1,6 +1,8 @@
 # TermiPad phone collaboration security design
 
-**Status:** Feasibility and product boundary design complete; code implementation has not started.
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
+**Status:** Historical design. The iPhone companion has since been built on it, and extended by M2–M6. See `docs/README.md` for what is current.
 
 ## 1. Conclusion
 

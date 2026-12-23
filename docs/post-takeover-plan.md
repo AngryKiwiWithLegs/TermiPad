@@ -2,7 +2,7 @@
 
 **Source:** Aligned with all 5 rows of the table in `docs/t0-development-preparation-checklist.md` §6 "external conditions needed only in later phases" + `docs/product-roadmap.md` §5 stages 4-7.
 
-**Status:** Stage 2 takeover commit 2.2 (2026-08-29, zcode). **A pure cross-reference document** — it draws the 5 rows of §6 of the original plan × current status × takeover progress as one table.
+**Status:** Historical progress record up to 2026-09-06. M0–M4 and M6 have since been built; the current state is in `docs/product-roadmap.md`. See `docs/README.md` for what is current.
 
 **Scope:** Let anyone taking over, or the user, see at a glance "what is left of the original plan, who is blocking, and how far I have got".
 

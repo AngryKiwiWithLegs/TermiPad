@@ -70,7 +70,8 @@ struct ToolIconStore {
             throw ToolIconStoreError.unsupportedImage
         }
 
-        let scale = min(maximumDimension / sourceSize.width, maximumDimension / sourceSize.height, 1)
+        // Small images are enlarged too; at their own size they would be a speck in the middle of the tile.
+        let scale = min(maximumDimension / sourceSize.width, maximumDimension / sourceSize.height)
         let renderedSize = NSSize(width: sourceSize.width * scale, height: sourceSize.height * scale)
         let origin = NSPoint(
             x: (maximumDimension - renderedSize.width) / 2,
@@ -96,7 +97,8 @@ struct ToolIconStore {
     }
 
     private static func defaultDirectoryURL() -> URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let isUITest = ProcessInfo.processInfo.environment["TERMIPAD_UI_TEST_MODE"] == "1"
+        let base = (isUITest ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
             ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         return base
             .appendingPathComponent("TermiPad", isDirectory: true)

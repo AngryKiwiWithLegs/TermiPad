@@ -1,6 +1,8 @@
 # TermiPad instant testing from the phone and agent collaboration: architecture comparison and development opinion
 
-**Status:** Follow-up development opinion; implementing an MCP service, a PTY, remote input, network bridging, a real Bot token, or arbitrary terminal execution is not yet authorized.
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
+**Status:** Historical comparison. MCP, tasks, the iPhone app, and the remote terminal have since been built. See `docs/README.md` for what is current.
 
 ## 1. The decision problem
 

@@ -87,13 +87,7 @@ struct DataStoreRecoveryView: View {
                 modelContext: modelContext
             )
             try modelContext.save()
-            recoveryMessage = String(
-                format: AppCopy.text("restoreSummary", language: language),
-                summary.addedTools,
-                summary.updatedTools,
-                summary.addedCandidates,
-                summary.updatedCandidates
-            )
+            recoveryMessage = summary.message(language)
         } catch {
             recoveryMessage = AppCopy.text("backupImportFailed", language: language)
         }

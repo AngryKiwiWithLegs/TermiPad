@@ -19,6 +19,8 @@ struct LaunchpadView: View {
     @AppStorage("TermiPad.hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
     @State private var searchText = ""
+    @State private var isSearchOpen = ProcessInfo.processInfo.environment["TERMIPAD_UI_TEST_OPEN_SEARCH"] == "1"
+    @State private var detailWidth: CGFloat = TermiPadWorkspaceMetrics.iPadReferenceSize.width
     @State private var selectedSidebarItem = SidebarItem.all.rawValue
     @State private var isScanning = false
     @State private var selectedToolForEdit: TerminalTool?
@@ -66,6 +68,7 @@ struct LaunchpadView: View {
     private var isDiscoveryPreview: Bool { selectedSidebarItem == SidebarItem.discovery.rawValue }
     private var isInstallEnvironment: Bool { selectedSidebarItem == SidebarItem.installEnvironment.rawValue }
     private var isTaskWorkbench: Bool { selectedSidebarItem == SidebarItem.taskWorkbench.rawValue }
+    private var isRemoteTerminals: Bool { selectedSidebarItem == SidebarItem.remoteTerminals.rawValue }
     private var isSettings: Bool { selectedSidebarItem == SidebarItem.settings.rawValue }
 
     private var selectedCategory: ToolCategory? {
@@ -94,6 +97,10 @@ struct LaunchpadView: View {
         return ToolLibraryOrdering.recentFirst(matchingTools)
     }
 
+    private var searchPrompt: String {
+        isInbox ? AppCopy.text("searchCandidates", language: language) : AppCopy.text("searchTools", language: language)
+    }
+
     private var contentTitle: String {
         if isInbox { return AppCopy.text("inbox", language: language) }
         if isFavorites { return AppCopy.text("favorites", language: language) }
@@ -108,6 +115,17 @@ struct LaunchpadView: View {
         } detail: {
             detailContent
                 .termiPadWorkspacePanel()
+                // When the toolbar has no room for the search field, it opens here, above the page.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if isSearchOpen && ToolbarSearchLayout.fieldWidth(detailWidth: detailWidth) == nil {
+                        NativeSearchField(text: $searchText, prompt: searchPrompt) {
+                            if searchText.isEmpty { isSearchOpen = false }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                    }
+                }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
@@ -115,65 +133,69 @@ struct LaunchpadView: View {
             if ProcessInfo.processInfo.environment["TERMIPAD_UI_TEST_OPEN_SETTINGS"] == "1" {
                 selectedSidebarItem = SidebarItem.settings.rawValue
             }
+            // Tests that picture each page in both languages open it directly.
+            if let page = ProcessInfo.processInfo.environment["TERMIPAD_UI_TEST_OPEN_PAGE"] {
+                selectedSidebarItem = page
+            }
             if !hasCompletedOnboarding {
                 isPresentingOnboarding = true
+            } else if let action = TermiPadAppAction.pending {
+                handle(action)
             }
+            TermiPadAppAction.pending = nil
         }
-        .searchable(text: $searchText, placement: .toolbar, prompt: isInbox ? AppCopy.text("searchCandidates", language: language) : AppCopy.text("searchTools", language: language))
         .onReceive(NotificationCenter.default.publisher(for: .termiPadAppAction)) { notification in
             guard let action = TermiPadAppAction.from(notification) else { return }
-            switch action {
-            case .openLibrary:
-                selectedSidebarItem = SidebarItem.all.rawValue
-            case .showFavorites:
-                selectedSidebarItem = SidebarItem.favorites.rawValue
-            case .showRecent:
-                selectedSidebarItem = SidebarItem.recent.rawValue
-            case .discoverTools:
-                performScan()
-            case .addManualTool:
-                isPresentingManualTool = true
-            }
+            handle(action)
         }
         .toolbar {
-            if !isSettings && !isTaskWorkbench {
-                ToolbarItem(placement: .primaryAction) {
+            // Discover and Add sit by the title, so the search field on the right never pushes them around.
+            if !isSettings && !isTaskWorkbench && !isRemoteTerminals {
+                ToolbarItemGroup(placement: .navigation) {
                     Button(action: performScan) {
                         Label(isScanning ? AppCopy.text("discovering", language: language) : AppCopy.text("discover", language: language), systemImage: isScanning ? "arrow.triangle.2.circlepath" : "plus.viewfinder")
                     }
                     .disabled(isScanning)
                     .accessibilityIdentifier("discover-tools-button")
-                }
-                ToolbarItem(placement: .primaryAction) {
                     Button { isPresentingManualTool = true } label: {
                         Label(AppCopy.text("addTool", language: language), systemImage: "plus")
                     }
                 }
             }
             ToolbarItemGroup(placement: .automatic) {
+                // The magnifier comes first on the right and opens into a search field that grows to the left,
+                // into the empty part of the toolbar. The system search item always sits at the far right.
+                ToolbarSearch(
+                    text: $searchText,
+                    isOpen: $isSearchOpen,
+                    prompt: searchPrompt,
+                    fieldWidth: ToolbarSearchLayout.fieldWidth(detailWidth: detailWidth))
+                // The system capsule with two segments; the current language is highlighted. Both segments keep
+                // the same labels in either language, so the control never changes width.
                 Picker(AppCopy.text("settingsLanguage", language: language), selection: $languageRawValue) {
-                    Text("中").tag(AppLanguage.simplifiedChinese.rawValue)
+                    Text("中文").tag(AppLanguage.simplifiedChinese.rawValue)
                     Text("EN").tag(AppLanguage.english.rawValue)
                 }
-                .labelsHidden()
                 .pickerStyle(.segmented)
-                .controlSize(.regular)
-                .frame(width: 82)
-                .padding(.trailing, 8)
+                .labelsHidden()
+                .fixedSize()
                 .help(AppCopy.text("settingsLanguage", language: language))
                 .accessibilityIdentifier("language-segmented-control")
 
-                Picker(AppCopy.text("settingsAppearance", language: language), selection: appearanceSelection) {
-                    ForEach(AppAppearance.allCases) { option in
-                        Image(systemName: option.symbol).tag(option.rawValue)
+                // A native menu with a check beside the current appearance.
+                Menu {
+                    Picker(AppCopy.text("settingsAppearance", language: language), selection: appearanceSelection) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Label(option.displayName(language), systemImage: option.symbol).tag(option.rawValue)
+                        }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    Label(AppCopy.text("settingsAppearance", language: language), systemImage: appearance.symbol)
                 }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.regular)
-                .frame(width: 126)
                 .help("\(AppCopy.text("settingsAppearance", language: language)): \(appearance.displayName(language))")
-                .accessibilityIdentifier("appearance-segmented-control")
+                .accessibilityIdentifier("appearance-toolbar-menu")
             }
         }
         .alert(AppCopy.text("scanComplete", language: language), isPresented: Binding(
@@ -250,6 +272,9 @@ struct LaunchpadView: View {
                 Label(AppCopy.text("sidebarTaskWorkbench", language: language), systemImage: "checkmark.shield")
                     .tag(SidebarItem.taskWorkbench.rawValue)
                     .accessibilityIdentifier("sidebar-task-workbench")
+                Label(AppCopy.text("sidebarRemoteTerminals", language: language), systemImage: "apple.terminal")
+                    .tag(SidebarItem.remoteTerminals.rawValue)
+                    .accessibilityIdentifier("sidebar-remote-terminals")
             }
 
             Section(AppCopy.text("categories", language: language)) {
@@ -266,6 +291,9 @@ struct LaunchpadView: View {
             }
         }
         .listStyle(.sidebar)
+        // One line each, ending in "…" when the column is narrow: labels never run into each other or the badges.
+        .lineLimit(1)
+        .truncationMode(.tail)
         .scrollContentBackground(.hidden)
         .background(theme.sidebarTint)
         .navigationTitle("TermiPad")
@@ -285,6 +313,8 @@ struct LaunchpadView: View {
         } else if isTaskWorkbench {
             TaskPolicyWorkbenchView(language: language)
                 .accessibilityIdentifier("task-policy-workbench")
+        } else if isRemoteTerminals {
+            RemoteTerminalView(language: language)
         } else if isInbox {
             CandidateInboxView(
                 candidates: filteredCandidates,
@@ -314,7 +344,7 @@ struct LaunchpadView: View {
                 ContentUnavailableView {
                     Label(emptyLibraryTitle, systemImage: emptyLibrarySymbol)
                 } description: {
-                    Text(emptyLibraryDescription)
+                    emptyLibraryDescription
                 } actions: {
                     if isHiddenLibrary {
                         Button(AppCopy.text("goToLibrary", language: language)) { selectedSidebarItem = SidebarItem.all.rawValue }
@@ -344,13 +374,9 @@ struct LaunchpadView: View {
             }
         }
         .navigationTitle(contentTitle)
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Text("\(filteredTools.count) \(AppCopy.text("tools", language: language))")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
-            }
-        }
+        // Under the title rather than in the toolbar, where its width changed with the language and moved the
+        // controls beside it.
+        .navigationSubtitle("\(filteredTools.count) \(AppCopy.text("tools", language: language))")
         .accessibilityIdentifier("tool-library")
     }
 
@@ -367,11 +393,26 @@ struct LaunchpadView: View {
         return isHiddenLibrary ? "eye" : "terminal"
     }
 
-    private var emptyLibraryDescription: String {
-        if isFavorites { return AppCopy.text("favoritesDescription", language: language) }
-        if isRecent { return AppCopy.text("recentDescription", language: language) }
-        if isHiddenLibrary { return AppCopy.text("hiddenDescription", language: language) }
-        return AppCopy.text("scanDescription", language: language)
+    private var emptyLibraryDescription: ReservedText {
+        if isFavorites { return AppCopy.reserved("favoritesDescription", language: language) }
+        if isRecent { return AppCopy.reserved("recentDescription", language: language) }
+        if isHiddenLibrary { return AppCopy.reserved("hiddenDescription", language: language) }
+        return AppCopy.reserved("scanDescription", language: language)
+    }
+
+    private func handle(_ action: TermiPadAppAction) {
+        switch action {
+        case .openLibrary:
+            selectedSidebarItem = SidebarItem.all.rawValue
+        case .showFavorites:
+            selectedSidebarItem = SidebarItem.favorites.rawValue
+        case .showRecent:
+            selectedSidebarItem = SidebarItem.recent.rawValue
+        case .discoverTools:
+            performScan()
+        case .addManualTool:
+            isPresentingManualTool = true
+        }
     }
 
     private func performScan() {
@@ -564,6 +605,7 @@ private enum SidebarItem: String {
     case discovery = "__discovery_preview__"
     case installEnvironment = "__install_environment__"
     case taskWorkbench = "__task_workbench__"
+    case remoteTerminals = "__remote_terminals__"
     case settings = "__settings__"
 }
 
@@ -596,11 +638,11 @@ struct CandidateInboxView: View {
     var body: some View {
         Group {
             if candidates.isEmpty {
-                ContentUnavailableView(
-                    AppCopy.text("emptyInbox", language: language),
-                    systemImage: "tray",
-                    description: Text(AppCopy.text("inboxDescription", language: language))
-                )
+                ContentUnavailableView {
+                    Label(AppCopy.text("emptyInbox", language: language), systemImage: "tray")
+                } description: {
+                    AppCopy.reserved("inboxDescription", language: language)
+                }
             } else {
                 List(candidates) { candidate in
                     HStack(spacing: 12) {
@@ -668,6 +710,7 @@ struct ToolTile: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
+    @State private var showsGuidance = false
     let tool: TerminalTool
     let language: AppLanguage
     let action: () -> Void
@@ -682,7 +725,10 @@ struct ToolTile: View {
     private var theme: SoftMacTheme { SoftMacTheme(colorScheme: colorScheme) }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            showsGuidance = false
+            action()
+        } label: {
             VStack(spacing: 10) {
                 ToolIconView(tool: tool, size: 68)
                 Text(tool.name)
@@ -712,7 +758,13 @@ struct ToolTile: View {
                 }
             }
         }
-        .popover(isPresented: $isHovering, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
+        // Like a tooltip, only after the pointer rests: a popover that opens under a click swallows the click.
+        .task(id: isHovering) {
+            showsGuidance = false
+            guard isHovering, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            showsGuidance = true
+        }
+        .popover(isPresented: $showsGuidance, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
             ToolHoverTooltip(content: hoverContent, language: language)
                 .presentationBackground(.clear)
         }
@@ -809,7 +861,7 @@ struct VariableInputSheet: View {
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)
                 }
-                Text(AppCopy.text("variableSecurityHint", language: language))
+                AppCopy.reserved("variableSecurityHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -878,7 +930,7 @@ struct ManualToolSheet: View {
                 }
                 Section(AppCopy.text("launchCommand", language: language)) {
                     TextField(AppCopy.text("commandTemplate", language: language), text: $commandTemplate)
-                    Text(AppCopy.text("variableHint", language: language))
+                    AppCopy.reserved("variableHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     TextField(AppCopy.text("description", language: language), text: $toolDescription, axis: .vertical)
@@ -936,6 +988,15 @@ struct ToolEditView: View {
     @State private var customIconMessage: String?
     @State private var isConfirmingMobileRevoke = false
     @State private var mobileRevokeMessage: String?
+    /// The form edits the tool directly, so Cancel has to put these values back.
+    @State private var original: ToolEditSnapshot
+
+    init(language: AppLanguage, tool: TerminalTool, onDeleted: @escaping () -> Void) {
+        self.language = language
+        self.tool = tool
+        self.onDeleted = onDeleted
+        _original = State(initialValue: ToolEditSnapshot(tool))
+    }
 
     private var health: ToolHealth {
         ToolHealthChecker.check(executablePath: tool.executablePath)
@@ -950,11 +1011,11 @@ struct ToolEditView: View {
             Form {
                 Section(AppCopy.text("launchCommand", language: language)) {
                     TextField(AppCopy.text("launchCommand", language: language), text: $tool.commandTemplate)
-                    Text(AppCopy.text("editVariableHint", language: language))
+                    AppCopy.reserved("editVariableHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     TextField(AppCopy.text("executablePath", language: language), text: $tool.executablePath)
-                    Text(AppCopy.text("executablePathHint", language: language))
+                    AppCopy.reserved("executablePathHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -984,11 +1045,18 @@ struct ToolEditView: View {
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
+                    // Each file panel hangs on its own button: on macOS 26 only the last of several on one view opens.
                     HStack {
                         Button(AppCopy.text("chooseWorkingDirectory", language: language)) {
                             isChoosingWorkingDirectory = true
                         }
                         .accessibilityIdentifier("tool-choose-working-directory")
+                        .fileImporter(
+                            isPresented: $isChoosingWorkingDirectory,
+                            allowedContentTypes: [.folder]
+                        ) { result in
+                            updateWorkingDirectory(with: result)
+                        }
                         Button(AppCopy.text("clearWorkingDirectory", language: language), role: .destructive, action: clearWorkingDirectory)
                             .disabled(tool.workingDirectoryPath == nil)
                     }
@@ -997,7 +1065,7 @@ struct ToolEditView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Text(AppCopy.text("workingDirectoryHint", language: language))
+                    AppCopy.reserved("workingDirectoryHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1007,10 +1075,16 @@ struct ToolEditView: View {
                             isImportingCustomIcon = true
                         }
                         .accessibilityIdentifier("tool-replace-custom-icon")
+                        .fileImporter(
+                            isPresented: $isImportingCustomIcon,
+                            allowedContentTypes: ToolIconStore.supportedContentTypes
+                        ) { result in
+                            replaceCustomIcon(with: result)
+                        }
                         Button(AppCopy.text("removeCustomIcon", language: language), role: .destructive, action: removeCustomIcon)
                             .disabled(tool.customIconFilename == nil)
                     }
-                    Text(AppCopy.text("customIconHint", language: language))
+                    AppCopy.reserved("customIconHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1024,7 +1098,7 @@ struct ToolEditView: View {
                 // M0 mobile entry (track-protocol stage 4): all 6 fields are off by default; the user must turn them on explicitly.
                 // See docs/m0-m1-mobile-entry-design.md §2.4.
                 Section {
-                    Text(AppCopy.text("mobileEntryHint", language: language))
+                    AppCopy.reserved("mobileEntryHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1033,25 +1107,25 @@ struct ToolEditView: View {
                         set: { tool.mobileDisplayName = $0.isEmpty ? nil : $0 }
                     ))
                     .accessibilityIdentifier("tool-mobile-display-name")
-                    Text(AppCopy.text("mobileEntryDisplayNameHint", language: language))
+                    AppCopy.reserved("mobileEntryDisplayNameHint", language: language)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     TextField(AppCopy.text("mobileEntryDescription", language: language), text: $tool.mobileDescription, axis: .vertical)
                         .lineLimit(2...4)
                         .accessibilityIdentifier("tool-mobile-description")
-                    Text(AppCopy.text("mobileEntryDescriptionHint", language: language))
+                    AppCopy.reserved("mobileEntryDescriptionHint", language: language)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Toggle(AppCopy.text("mobileEntryShowInApp", language: language), isOn: $tool.showInMobileEntry)
                         .accessibilityIdentifier("tool-mobile-show-in-entry")
-                    Text(AppCopy.text("mobileEntryShowInAppHint", language: language))
+                    AppCopy.reserved("mobileEntryShowInAppHint", language: language)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     // allowMobileLaunchRequest can only be checked when showInMobileEntry=true — it must be checked before launching is possible.
                     Toggle(AppCopy.text("mobileEntryAllowLaunch", language: language), isOn: $tool.allowMobileLaunchRequest)
                         .disabled(!tool.showInMobileEntry)
                         .accessibilityIdentifier("tool-mobile-allow-launch")
-                    Text(AppCopy.text("mobileEntryAllowLaunchHint", language: language))
+                    AppCopy.reserved("mobileEntryAllowLaunchHint", language: language)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Picker(AppCopy.text("mobileEntryConfirmPolicy", language: language), selection: $tool.mobileLocalConfirmPolicy) {
@@ -1088,6 +1162,7 @@ struct ToolEditView: View {
                 Section {
                     Button(AppCopy.text("delete", language: language), role: .destructive) {
                         let customIconFilename = tool.customIconFilename
+                        tool.forgetAcceptedCandidate(in: modelContext)
                         modelContext.delete(tool)
                         do {
                             try modelContext.save()
@@ -1103,7 +1178,14 @@ struct ToolEditView: View {
             .formStyle(.grouped)
             .navigationTitle(tool.name)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(AppCopy.text("cancel", language: language)) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(AppCopy.text("cancel", language: language)) {
+                        original.restore(to: tool)
+                        try? modelContext.save()
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("tool-edit-cancel")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppCopy.text("done", language: language)) {
                         tool.isUserCustomized = true
@@ -1142,18 +1224,6 @@ struct ToolEditView: View {
             Button(AppCopy.text("ok", language: language), role: .cancel) { mobileRevokeMessage = nil }
         } message: {
             Text(mobileRevokeMessage ?? "")
-        }
-        .fileImporter(
-            isPresented: $isImportingCustomIcon,
-            allowedContentTypes: ToolIconStore.supportedContentTypes
-        ) { result in
-            replaceCustomIcon(with: result)
-        }
-        .fileImporter(
-            isPresented: $isChoosingWorkingDirectory,
-            allowedContentTypes: [.folder]
-        ) { result in
-            updateWorkingDirectory(with: result)
         }
     }
 
@@ -1251,6 +1321,9 @@ struct ToolEditView: View {
         tool.revokeMobilePermissionAt = Date()
         tool.showInMobileEntry = false
         tool.allowMobileLaunchRequest = false
+        // Cancelling the form must not give the permission back.
+        original.showInMobileEntry = false
+        original.allowMobileLaunchRequest = false
         // The session allowlist is invalidated immediately — revocation semantics must not be delayed by the 5-minute window.
         MobileLaunchSession.shared.invalidate(toolID: tool.id)
         do {
@@ -1283,10 +1356,10 @@ private struct ToolIconSelectionSection: View {
         language == .simplifiedChinese ? "恢复自动图标" : "Restore automatic icon"
     }
 
-    private var automaticHint: String {
-        language == .simplifiedChinese
-            ? "自动图标只由本地工具名称和已保存的回退组合决定；不会访问网络。"
-            : "Automatic icons are derived only from the local tool name and its saved fallback combination; they never access the network."
+    private var automaticHint: ReservedText {
+        let chinese = "自动图标只由本地工具名称和已保存的回退组合决定；不会访问网络。"
+        let english = "Automatic icons are derived only from the local tool name and its saved fallback combination; they never access the network."
+        return ReservedText(shown: language == .simplifiedChinese ? chinese : english, all: [chinese, english])
     }
 
     private var previewDefinition: ToolIconDefinition {
@@ -1304,7 +1377,7 @@ private struct ToolIconSelectionSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(styleIdentifier == nil ? automaticTitle : pickerTitle)
                         .font(.subheadline.weight(.medium))
-                    Text(automaticHint)
+                    automaticHint
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

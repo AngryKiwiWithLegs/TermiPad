@@ -69,7 +69,9 @@ enum CommandTemplateError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .missingValues(let variables):
-            return "Please fill in first: \(variables.joined(separator: ", "))."
+            return AppLanguage.current == .simplifiedChinese
+                ? "请先填写：\(variables.joined(separator: "、"))。"
+                : "Please fill in first: \(variables.joined(separator: ", "))."
         }
     }
 }

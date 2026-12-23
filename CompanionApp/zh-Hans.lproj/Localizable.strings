@@ -1,0 +1,182 @@
+/* Terminals */
+"Terminals" = "终端";
+"New Terminal" = "新建终端";
+"Runs on your Mac with your own account. Needs “Today's Remote Window” to be open on the Mac." = "以你的账户在 Mac 上运行，需先在 Mac 打开“今日远程窗口”。";
+"On the Mac" = "Mac 上的终端";
+"End" = "结束";
+"Remove" = "移除";
+"exit %lld" = "退出码 %lld";
+"ended" = "已结束";
+"Done" = "完成";
+"Smaller text" = "缩小文字";
+"Larger text" = "放大文字";
+"Hide keyboard" = "收起键盘";
+"Connecting to your Mac…" = "正在连接 Mac…";
+"Reconnecting… %@" = "正在重连… %@";
+"Ended with exit code %lld" = "已结束，退出码 %lld";
+"Ended" = "已结束";
+"Retry" = "重试";
+"The tool is running on the Mac. If today's remote window is open there, you can operate it under Terminals." = "工具已在 Mac 上运行。今日远程窗口打开时，可在“终端”里操作。";
+
+/* Connection */
+"Pair this iPhone with your Mac first (Tool Catalog)." = "请先在“工具目录”里配对 Mac。";
+"Your Mac cannot be reached. Make sure it is awake and TermiPad is running. Away from home, Remote Access must be on and Tailscale online on both devices." = "连不上 Mac。请确认它没睡眠且 TermiPad 在运行；在外面时，还要打开异地访问，两端 Tailscale 都在线。";
+"The Mac that answered is not the one you paired with." = "应答的不是你配对的那台 Mac。";
+"The Mac closed the connection. Its TermiPad may be too old for terminals, or this iPhone's pairing expired or was revoked." = "Mac 断开了连接。可能是 TermiPad 版本太旧，或配对已过期、被撤销。";
+"The Mac rejected the request." = "Mac 拒绝了请求。";
+"The Mac ended the connection." = "Mac 断开了连接。";
+
+/* Reasons sent by the Mac in English */
+"Today's remote window is not open. Open it on the Mac and try again." = "今日远程窗口未打开，请在 Mac 上打开后重试。";
+"Today's remote window was closed on the Mac." = "Mac 上的今日远程窗口已关闭。";
+"The Mac is locked. Terminals are unavailable." = "Mac 已锁屏，终端不可用。";
+"This phone's pairing was revoked on the Mac." = "Mac 已撤销这台手机的配对。";
+"This terminal no longer exists on the Mac." = "这个终端在 Mac 上已不存在。";
+"Too many terminals are running on the Mac. End one and try again." = "Mac 上的终端太多，请先结束一个。";
+"The Mac could not start the terminal." = "Mac 无法启动终端。";
+"Too many requests. Please try again later." = "请求太频繁，请稍后再试。";
+
+/* App lock */
+"TermiPad Companion is locked" = "TermiPad Companion 已锁定";
+"Unlock" = "解锁";
+"Once verified, you can view Mac task status and send actions" = "验证后可查看和操作你的 Mac";
+"Face ID is locked. Enter your device passcode to unlock." = "面容 ID 已锁定，请输入手机密码。";
+
+/* Tabs and pairing */
+"Tool Catalog" = "工具目录";
+"Task Sessions" = "任务";
+"Submit New Task" = "新任务";
+"No Mac is paired yet. Make sure “Settings → Mobile Companion → Enable Local Network Pairing” is turned on on the Mac." = "还没配对 Mac。请先在 Mac 上打开“设置 → 手机伴侣 → 启用同网配对”。";
+"Search for Nearby Macs" = "搜索附近的 Mac";
+"Search Again" = "重新搜索";
+"Forget This Mac and Pair Again" = "忘记这台 Mac 并重新配对";
+"Forget This Mac?" = "忘记这台 Mac？";
+"Forget and Pair Again" = "忘记并重新配对";
+"This iPhone forgets its pairing with the Mac. To use it again, turn on Accept New Phones on the Mac and enter the 6-digit code." = "这台 iPhone 会忘记和 Mac 的配对。要再用，请在 Mac 上点“接受新手机”，再输入 6 位配对码。";
+"Paired with Mac" = "已配对 Mac";
+"Device name: %@" = "设备名：%@";
+"deviceID: %@…" = "设备 ID：%@…";
+"Search and Refresh Tool Catalog" = "搜索并刷新工具目录";
+"Searching for a Mac on the same Wi-Fi… (if nothing is found, it switches to the remote channel automatically after about 6 seconds)" = "正在同一 Wi-Fi 搜索…约 6 秒后改用异地访问";
+"Searching for a Mac on the same Wi-Fi…" = "正在同一 Wi-Fi 搜索 Mac…";
+"Connecting over the remote channel…" = "正在通过异地访问连接…";
+"Connecting to %@…" = "正在连接 %@…";
+"Found %@" = "找到 %@";
+"Trust anchor mismatch — there may be another Mac on the same network. Check that the fingerprint below matches the one shown on your Mac's screen." = "身份不符，同一网络里可能有另一台 Mac。请核对下方指纹与你 Mac 屏幕上的是否一致。";
+"Step 1: Verify the fingerprint" = "第 1 步：核对指纹";
+"The fingerprint below on the phone must exactly match the one on the Mac's “Settings → Mobile Companion” screen:" = "下方指纹必须与 Mac“设置 → 手机伴侣”里的完全一致：";
+"Device name (e.g. My iPhone)" = "设备名（如：我的 iPhone）";
+"Step 2: Enter the 6-digit pairing code shown on the Mac" = "第 2 步：输入 Mac 上的 6 位配对码";
+"Fingerprints Match, Start Pairing" = "指纹一致，开始配对";
+"Cancel" = "取消";
+"Resuming pairing…" = "正在恢复配对…";
+"Completing pairing…" = "正在完成配对…";
+"Pair with Mac" = "与 Mac 配对";
+"Communicates only over local Wi-Fi. The pairing code appears only on the Mac's screen; any prompt asking you to leave this page to enter the pairing code is an attack." = "配对只走本地 Wi-Fi，配对码只显示在 Mac 屏幕上。要你离开本页输入配对码的，都是攻击。";
+
+/* Tools */
+"Refresh Tool Catalog" = "刷新工具目录";
+"Back to Tool Catalog" = "返回工具目录";
+"Fetching the tool catalog from %@…" = "正在从 %@ 获取工具目录…";
+"Launch request for “%@” sent. Please confirm on the Mac…" = "已请求启动“%@”，请在 Mac 上确认…";
+"Mac confirmed the launch" = "Mac 已启动工具";
+"Launch not performed" = "未启动";
+"The phone receives only 4 fields (id / display name / description / icon symbol). Commands, paths, and variable values never leave the Mac." = "手机只收到工具的 ID、名称、说明和图标；命令、路径和变量值不离开 Mac。";
+"No tool on the Mac has “Show in Mobile Entry” turned on. On the Mac, edit any tool → Mobile Entry → turn the switch on." = "Mac 上还没有允许显示的工具。请在 Mac 上编辑工具，打开“在手机入口显示”。";
+
+/* Tasks */
+"Refresh Task Status" = "刷新任务状态";
+"No task records yet. After you launch a tool or submit a new task, its run status on the Mac appears here." = "还没有记录。启动工具或提交任务后，状态会显示在这里。";
+"Task submitted. See the Task Sessions page for its run status" = "已提交，可在“任务”页查看状态";
+"Task rejected" = "任务被拒绝";
+"Most recent submission" = "最近一次提交";
+"Fetching project scopes and the fixed task catalog from the Mac…" = "正在从 Mac 获取项目和任务…";
+"No project scopes are registered on the Mac yet" = "Mac 上还没登记项目范围";
+"On the Mac, open TermiPad → Task Workbench → register a project directory first (choose your project folder), then open a review window, and come back here and tap “Fetch Task Catalog”." = "请在 Mac 的“本地任务工作台”登记项目目录并打开审核窗口，再回来点“重新获取”。";
+"Fetch Again" = "重新获取";
+"Project scope missing" = "缺少项目范围";
+"Fetch Task Catalog" = "获取任务目录";
+"Before submitting, project scopes and the fixed task catalog must be fetched from the Mac (the Mac must be reachable over the tunnel or LAN)." = "提交前需先从 Mac 获取项目和任务，请确保能连上 Mac。";
+"Task Sessions (live Mac status)" = "任务（Mac 实时状态）";
+"Shows the run status of tool launches and fixed tasks on the Mac. Commands and full output are never sent to the phone." = "显示工具和固定任务的运行状态；这里不含命令和完整输出。";
+"Exit code 0, succeeded" = "退出码 0，成功";
+"Exit code %lld, failed" = "退出码 %lld，失败";
+"Stop" = "停止";
+"Submit Task (choose below first)" = "提交任务（请先在下方选择）";
+"Submit “%@”" = "提交“%@”";
+"Submit Task" = "提交任务";
+"Project Scope" = "项目范围";
+"The project directory must contain: %@" = "项目目录需包含：%@";
+"Submit New Task (runs inside the Mac review window)" = "提交新任务（需 Mac 审核窗口）";
+"Only tasks from the fixed task catalog can be submitted. They run only after the Mac's local policy check (scope / risk / review window) passes, and may need confirmation on the Mac. Commands and arguments are never sent to the phone." = "只能提交固定目录里的任务。Mac 检查通过后才运行，可能还需在 Mac 上确认。";
+"Running" = "运行中";
+"Succeeded" = "成功";
+"Failed" = "失败";
+"Timed Out" = "超时";
+"Stopped" = "已停止";
+"Launched (terminal handoff)" = "已启动";
+"Launch Failed" = "启动失败";
+"Rejected by Policy" = "被策略拒绝";
+"Start Error" = "启动出错";
+"Live output" = "实时输出";
+"Paused" = "已暂停";
+"Waiting for output…" = "等待输出…";
+"Session stream unavailable" = "无法查看实时输出";
+"Today's remote window is not open, or this task does not support streamed output. Open “Today's Remote Window” on the Mac and try again." = "今日远程窗口未打开，或该任务不支持实时输出。请在 Mac 上打开窗口后重试。";
+
+/* Fixed tasks, named by the Mac in its own language */
+"Run the project's Swift Package unit tests." = "运行项目的 Swift Package 单元测试。";
+"Build the project's Swift Package." = "编译项目的 Swift Package。";
+"Read-only inspect the Swift Package description, no file modification." = "只读检查 Swift Package 描述，不修改任何文件。";
+"Run TermiPad's one-shot macOS verification script." = "运行 TermiPad 的集中 macOS 验证脚本。";
+"Interaction demo: script asks, answer on the phone." = "交互演示：脚本会提问，在手机上选择回答。";
+"Generate the local Xcode project from the project definition." = "从项目定义生成本地 Xcode 工程。";
+"The demo script is paused, waiting for your decision:" = "演示脚本已暂停，等你决定：";
+
+/* Errors on the phone */
+"No Mac found on the same Wi-Fi, and the remote tailnet channel did not connect either. Make sure the Mac is on, TermiPad is running, and Tailscale is online on both devices." = "同一 Wi-Fi 没找到 Mac，异地访问也没连上。请确认 Mac 开着、TermiPad 在运行、两端 Tailscale 在线。";
+"No Mac found on the same Wi-Fi, and remote access is not enabled. Make sure both devices are on the same Wi-Fi and pairing is enabled on the Mac; to use it away from home, turn on “Settings → Mobile Companion → Remote Access” on the Mac (requires Tailscale)." = "同一 Wi-Fi 没找到 Mac。请确认两台设备在同一 Wi-Fi，且 Mac 已启用同网配对。在外面使用需先在 Mac 设置里打开“异地访问”。";
+"The pairing code must be 6 digits." = "配对码必须是 6 位数字。";
+"The device name cannot be empty." = "设备名不能为空。";
+"The connection was lost." = "连接已断开。";
+"The connection was lost. Please try again." = "连接已断开，请重试。";
+"Failed to send the pairing request." = "配对请求发送失败。";
+"Remote connection timed out: make sure the Mac is on, TermiPad is running, and Tailscale is online on both devices." = "异地连接超时。请确认 Mac 开着、TermiPad 在运行、两端 Tailscale 在线。";
+"Connection timed out: the Mac is unreachable. Make sure both devices are on the same Wi-Fi and pairing is enabled on the Mac." = "连接超时。请确认两台设备在同一 Wi-Fi，且 Mac 已启用同网配对。";
+"No handshake message received from the Mac." = "没收到 Mac 的握手消息。";
+"The Mac's protocol version is incompatible." = "与 Mac 的协议版本不兼容。";
+"Failed to send the resume request." = "恢复请求发送失败。";
+"The Mac's handshake message could not be parsed." = "无法解析 Mac 的握手消息。";
+"No pairing result received." = "没收到配对结果。";
+"The Mac rejected this pairing." = "Mac 拒绝了这次配对。";
+"Pairing result verification failed: the Mac identity or the pairing code does not match." = "配对校验失败：Mac 身份或配对码不符。";
+"The Mac closed the connection. Please try again. If this keeps happening, check the pairing status on the Mac." = "Mac 断开了连接，请重试。若反复出现，请在 Mac 上检查配对状态。";
+"The Mac's public key does not match the one from first pairing." = "Mac 的公钥与首次配对时不符。";
+"Failed to send the request." = "请求发送失败。";
+"Resume handshake failed." = "恢复连接失败。";
+"No response received." = "没收到响应。";
+"Failed to parse the launch request result." = "无法解析启动结果。";
+"The tool catalog contains out-of-bounds fields." = "工具目录含有不允许的字段。";
+"Failed to decrypt the tool catalog." = "工具目录解密失败。";
+
+/* More reasons sent by the Mac in English */
+"The request is missing a target tool." = "请求缺少目标工具。";
+"The request is missing a task reference." = "请求缺少任务。";
+"The Mac is locked. The remote launch was rejected." = "Mac 已锁屏，未启动。";
+"This tool is not allowed to be launched from the phone, or it requires parameters to be filled in." = "该工具不允许从手机启动，或需要填写参数。";
+"This launch was denied on the Mac." = "Mac 上拒绝了这次启动。";
+"The Mac is locked. The remote task was rejected." = "Mac 已锁屏，任务被拒绝。";
+"Unknown task type." = "未知的任务类型。";
+"The project scope is unavailable (not registered or revoked)." = "项目范围不可用（未登记或已撤销）。";
+"This task was denied on the Mac." = "Mac 上拒绝了这个任务。";
+"The target directory is missing files this task requires: %@. Register a project directory that contains these files." = "目录缺少所需文件：%@。请登记包含它们的项目目录。";
+"The task start pre-check did not pass (the required executable does not exist on this Mac, or the target directory is unavailable)." = "启动检查未通过：Mac 上缺少所需程序，或目录不可用。";
+"No active project review window is open on the Mac." = "Mac 上没有打开审核窗口。";
+"The project review window has expired. Open it again on the Mac." = "审核窗口已过期，请在 Mac 上重新打开。";
+"The task's risk level exceeds what the review window allows." = "任务风险超出审核窗口允许的范围。";
+"The task proposal has expired." = "任务提议已过期。";
+"The task is not pending review." = "任务不在待审核状态。";
+"The task request was replayed and has been rejected." = "重复的任务请求，已拒绝。";
+"The task was cancelled." = "任务已取消。";
+"The task was rejected by local policy (%@)." = "任务被 Mac 策略拒绝（%@）。";
+"The task is not running and cannot be stopped." = "任务未在运行，无法停止。";

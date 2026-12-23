@@ -23,25 +23,30 @@ struct ContentView: View {
     /// switchable only by restarting the app) — changed to explicit tab navigation that can switch in any state.
     enum Tab: String, CaseIterable, Identifiable {
         case tools
+        case terminals
         case console
         case newTask
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .tools: return "Tool Catalog"
-            case .console: return "Task Sessions"
-            case .newTask: return "Submit New Task"
+            case .tools: return localized("Tool Catalog")
+            case .terminals: return localized("Terminals")
+            case .console: return localized("Task Sessions")
+            case .newTask: return localized("Submit New Task")
             }
         }
         var symbol: String {
             switch self {
             case .tools: return "square.grid.2x2"
+            case .terminals: return "terminal"
             case .console: return "list.bullet.rectangle"
             case .newTask: return "plus.square.on.square"
             }
         }
     }
     @State private var selectedTab: Tab = .tools
+    @State private var isConfirmingForget = false
+    @State private var openedTerminal: OpenedTerminal?
 
     var body: some View {
         // M5: bottom TabView (the HIG-preferred navigation) — each tab has its own NavigationStack,
@@ -56,6 +61,13 @@ struct ContentView: View {
             }
             .tabItem { Label(Tab.tools.title, systemImage: Tab.tools.symbol) }
             .tag(Tab.tools)
+
+            NavigationStack {
+                RemoteTerminalsTab(opened: $openedTerminal, isPaired: client.isPaired)
+                    .navigationTitle(Tab.terminals.title)
+            }
+            .tabItem { Label(Tab.terminals.title, systemImage: Tab.terminals.symbol) }
+            .tag(Tab.terminals)
 
             NavigationStack {
                 Form {
@@ -76,6 +88,13 @@ struct ContentView: View {
             }
             .tabItem { Label(Tab.newTask.title, systemImage: Tab.newTask.symbol) }
             .tag(Tab.newTask)
+        }
+        .fullScreenCover(item: $openedTerminal) { RemoteTerminalScreen(terminal: $0) }
+        .onChange(of: client.launchedTerminal) { launched in
+            // M6: a tool that runs in a terminal opens right away.
+            guard let launched else { return }
+            client.launchedTerminal = nil
+            openedTerminal = launched
         }
         .sheet(item: $selectedStreamEntry) { entry in
             TaskStreamDetailView(entry: entry)
@@ -112,10 +131,27 @@ struct ContentView: View {
             }
         case .failed(let message):
             VStack(spacing: 6) {
-                Label(message, systemImage: "exclamationmark.triangle")
+                Label(localized(message), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
                     .font(.caption)
                 Button("Search Again") { client.startBrowsing() }
+                // After the Mac revokes this phone it keeps refusing the old pairing in silence (by design), so the
+                // phone needs a way to drop it and pair again. Only the user clears it, never the app on its own.
+                Button("Forget This Mac and Pair Again", role: .destructive) { isConfirmingForget = true }
+                    .font(.caption)
+                    .accessibilityIdentifier("companion-forget-mac")
+                    .confirmationDialog(
+                        "Forget This Mac?",
+                        isPresented: $isConfirmingForget,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Forget and Pair Again", role: .destructive) {
+                            client.unpair()
+                            client.startBrowsing()
+                        }
+                    } message: {
+                        Text("This iPhone forgets its pairing with the Mac. To use it again, turn on Accept New Phones on the Mac and enter the 6-digit code.")
+                    }
             }
             .padding(.vertical, 10)
         default:
@@ -146,7 +182,7 @@ struct ContentView: View {
                     Label("Mac confirmed the launch", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                         .font(.body.bold())
-                    Text("The command was handed to the terminal you chose on the Mac.")
+                    Text("The tool is running on the Mac. If today's remote window is open there, you can operate it under Terminals.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -154,7 +190,7 @@ struct ContentView: View {
                         .foregroundStyle(.orange)
                         .font(.body.bold())
                     if let message {
-                        Text(message).font(.caption).foregroundStyle(.secondary)
+                        Text(localized(message)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Button("Back to Tool Catalog") { client.resumeAndFetchTools() }
@@ -233,7 +269,7 @@ struct ContentView: View {
                     Label("Task submitted. See the Task Sessions page for its run status", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                 } else {
-                    Label(result.reason ?? "Task rejected", systemImage: "xmark.circle")
+                    Label(localized(result.reason ?? "Task rejected"), systemImage: "xmark.circle")
                         .foregroundStyle(.orange)
                 }
             } header: {
@@ -309,7 +345,7 @@ struct ContentView: View {
                     HStack {
                         Image(systemName: Self.stateSymbol(for: entry.executionState, kind: entry.kind))
                             .foregroundStyle(Self.stateColor(for: entry.executionState))
-                        Text(entry.title).font(.body.bold())
+                        Text(entry.kind == .fixedTask ? localized(entry.title) : entry.title).font(.body.bold())
                         Spacer()
                         if let exitCode = entry.exitCode {
                             Text("exit \(exitCode)")
@@ -375,7 +411,7 @@ struct ContentView: View {
                     Image(systemName: "paperplane.fill")
                     Text(selectedTaskKind == nil
                         ? "Submit Task (choose below first)"
-                        : "Submit “\(client.consoleFixedTasks.first(where: { $0.kind == selectedTaskKind })?.purpose ?? "")”")
+                        : "Submit “\(client.consoleFixedTasks.first(where: { $0.kind == selectedTaskKind }).map { localized($0.purpose) } ?? "")”")
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -402,7 +438,7 @@ struct ContentView: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(task.purpose).font(.body)
+                            Text(localized(task.purpose)).font(.body)
                             Text(task.commandPreview)
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
@@ -464,15 +500,15 @@ struct ContentView: View {
 
     static func stateText(for state: String) -> String {
         switch state {
-        case "running": return "Running"
-        case "succeeded": return "Succeeded"
-        case "failed": return "Failed"
-        case "timedOut": return "Timed Out"
-        case "stopped": return "Stopped"
-        case "launched": return "Launched (terminal handoff)"
-        case "launchFailed": return "Launch Failed"
-        case "startRejected": return "Rejected by Policy"
-        case "startFailed": return "Start Error"
+        case "running": return localized("Running")
+        case "succeeded": return localized("Succeeded")
+        case "failed": return localized("Failed")
+        case "timedOut": return localized("Timed Out")
+        case "stopped": return localized("Stopped")
+        case "launched": return localized("Launched (terminal handoff)")
+        case "launchFailed": return localized("Launch Failed")
+        case "startRejected": return localized("Rejected by Policy")
+        case "startFailed": return localized("Start Error")
         default: return state
         }
     }
@@ -565,7 +601,7 @@ struct ContentView: View {
                     Label("Mac confirmed the launch", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                         .font(.body.bold())
-                    Text("The command was handed to the terminal you chose on the Mac.")
+                    Text("The tool is running on the Mac. If today's remote window is open there, you can operate it under Terminals.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -573,14 +609,14 @@ struct ContentView: View {
                         .foregroundStyle(.orange)
                         .font(.body.bold())
                     if let message {
-                        Text(message)
+                        Text(localized(message))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
                 Button("Back to Tool Catalog") { client.startBrowsing() }
             case .failed(let message):
-                Label(message, systemImage: "exclamationmark.triangle")
+                Label(localized(message), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
                 Button("Search Again") { client.startBrowsing() }
             }
@@ -617,7 +653,7 @@ struct TaskStreamDetailView: View {
                     unavailableContent
                 }
             }
-            .navigationTitle(entry.title)
+            .navigationTitle(localized(entry.title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -649,7 +685,7 @@ struct TaskStreamDetailView: View {
             // M4-3 interaction choice card: pinned to the top when the task needs a decision (native HIG card).
             if let interaction = client.pendingInteraction {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label(interaction.prompt, systemImage: "questionmark.circle")
+                    Label(localized(interaction.prompt), systemImage: "questionmark.circle")
                         .font(.subheadline.bold())
                     ForEach(interaction.options, id: \.self) { option in
                         Button {
@@ -673,7 +709,7 @@ struct TaskStreamDetailView: View {
                 Circle()
                     .fill(ContentView.stateColor(for: client.streamState ?? "running"))
                     .frame(width: 8, height: 8)
-                Text(client.streamState.map(ContentView.stateText) ?? "Live output")
+                Text(client.streamState.map(ContentView.stateText) ?? localized("Live output"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -691,7 +727,7 @@ struct TaskStreamDetailView: View {
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    Text(client.streamText.isEmpty ? "Waiting for output…" : client.streamText)
+                    Text(client.streamText.isEmpty ? localized("Waiting for output…") : client.streamText)
                         .font(.system(.body, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()

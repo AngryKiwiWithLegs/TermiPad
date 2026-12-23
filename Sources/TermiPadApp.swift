@@ -44,6 +44,8 @@ struct TermiPadApplication: App {
                 // (skipped in UI test mode — never touch the real Keychain / CLI / network).
                 if !isUITest {
                     TailnetTunnelService.shared.restoreIfNeeded()
+                    // Paired phones on the same Wi-Fi reconnect after a restart if pairing was on; new phones cannot pair.
+                    MobilePairingService.shared.restoreIfNeeded()
                 }
             } catch {
                 primaryStoreErrorDescription = error.localizedDescription
@@ -70,6 +72,8 @@ struct TermiPadApplication: App {
         }
         if primaryStoreErrorDescription == nil {
             TaskMCPBridge.install(modelContainer: sharedModelContainer)
+            // At launch, not when Settings opens: the restored remote tunnel may already be serving the phone.
+            MobilePairingService.configure(modelContext: sharedModelContainer.mainContext)
         }
         WindowPlacementCoordinator.shared.installIfNeeded()
     }
@@ -79,7 +83,7 @@ struct TermiPadApplication: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: TermiPadAppAction.mainWindowID) {
             Group {
                 if let primaryStoreErrorDescription {
                     DataStoreRecoveryView(primaryStoreErrorDescription: primaryStoreErrorDescription)

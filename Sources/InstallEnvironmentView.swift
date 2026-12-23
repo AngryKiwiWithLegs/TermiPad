@@ -27,7 +27,7 @@ struct InstallEnvironmentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(AppCopy.text("environmentReport", language: language), systemImage: "stethoscope")
                         .font(.headline)
-                    Text(AppCopy.text("environmentReportHint", language: language))
+                    AppCopy.reserved("environmentReportHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Button(AppCopy.text("checkEnvironment", language: language), action: inspectEnvironment)
@@ -59,7 +59,7 @@ struct InstallEnvironmentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(AppCopy.text("installReview", language: language), systemImage: "checklist")
                         .font(.headline)
-                    Text(AppCopy.text("installReviewHint", language: language))
+                    AppCopy.reserved("installReviewHint", language: language)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -91,7 +91,7 @@ struct InstallEnvironmentView: View {
             }
 
             Section {
-                Text(AppCopy.text("installResultNotCollected", language: language))
+                AppCopy.reserved("installResultNotCollected", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -209,11 +209,11 @@ private struct InstallPlanReviewSheet: View {
                 .toggleStyle(.checkbox)
                 .accessibilityIdentifier("install-review-acknowledgement")
 
-            Text(AppCopy.text("installExplicitConsent", language: language))
+            AppCopy.reserved("installExplicitConsent", language: language)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if !canSendToTerminal {
-                Text(AppCopy.text("installRequiresHomebrewCheck", language: language))
+                AppCopy.reserved("installRequiresHomebrewCheck", language: language)
                     .font(.caption)
                     .foregroundStyle(.orange)
             }

@@ -28,8 +28,8 @@ final class TermiPadUITests: XCTestCase {
             "TermiPad should show the Chinese/English segmented language switch."
         )
         XCTAssertTrue(
-            element("appearance-segmented-control").waitForExistence(timeout: 5),
-            "TermiPad should show the three-option appearance segmented switch."
+            element("appearance-toolbar-menu").waitForExistence(timeout: 5),
+            "TermiPad should show the appearance menu."
         )
         XCTAssertTrue(
             element("sidebar-settings").waitForExistence(timeout: 5),
@@ -181,26 +181,6 @@ final class TermiPadUITests: XCTestCase {
     }
 
     func testToolEditMobileEntrySectionExposesFiveFieldsAndRevoke() throws {
-        // M0 mobile entry (track-protocol stage 5.2): UI behavior test placeholder.
-        //
-        // docs/m0-m1-mobile-entry-design.md §2.7 requires "1 new UI scenario (open the tool edit
-        // panel + see the Mobile Entry section)". The full assertion needs to go into the ToolTile's contextMenu
-        // and choose "Edit Tool" to enter the ToolEditView sheet.
-        //
-        // **Known issue** (found during the stage 5.2 investigation): on macOS, SwiftUI's `.contextMenu`
-        // is handled by the NSMenu system layer, and XCUITest's synthesized rightClick events are inconsistent across macOS
-        // versions — on Xcode 26.6 the menuItems list returns empty labels (not a SwiftUI-side
-        // problem but an XCTest event synthesis limitation). Within the scope of stage 5.2, XCUITest cannot yet reliably
-        // trigger a SwiftUI .contextMenu.
-        //
-        // **Value kept**: the SEED_TOOL fixture helper + launchApp(seedTool:) added in this commit
-        // are a real capability gain — when the UITest framework is upgraded or SwiftUI contextMenu is fixed in XCUITest
-        // later, this test can be completed with the 5 M0 identifier assertions (see the 5 lines in the commit 6f762f0
-        // placeholder + the seeder implementation in commit 21c5a7d).
-        //
-        // Within stage 5.2 this test only covers: "the seed worked + the main workspace renders + the fixture
-        // tool appears in the library" — proving the SEED_TOOL path works end to end. The full 5-identifier assertion is left
-        // for later, once SwiftUI contextMenu + XCUITest compatibility is resolved.
         launchApp(seedTool: true)
         completeOnboarding()
 
@@ -213,7 +193,25 @@ final class TermiPadUITests: XCTestCase {
             "The fixture tool 'merge-cli' should be visible in the library (proving the SEED_TOOL path works).\nCurrent UI hierarchy:\n\(app.debugDescription)"
         )
 
-        attachScreenshot(named: "termipad-m0-fixture-baseline")
+        element("tool-tile-merge-cli").rightClick()
+        // The title depends on the language in use.
+        let edit = app.menuItems.matching(NSPredicate(format: "title IN {'Edit Tool', '编辑工具'}")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.click()
+        let showInEntry = element("tool-mobile-show-in-entry")
+        XCTAssertTrue(showInEntry.waitForExistence(timeout: 10), "The editor should offer the Mobile Entry section.")
+        for _ in 0..<6 { app.sheets.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -600) }
+        // The fixture is already shown on the phone.
+        XCTAssertTrue(element("tool-mobile-allow-launch").isEnabled)
+        XCTAssertTrue(element("tool-mobile-revoke").isEnabled)
+        XCTAssertTrue(element("tool-mobile-display-name").exists)
+        XCTAssertTrue(element("tool-mobile-description").exists)
+        XCTAssertTrue(element("tool-mobile-confirm-policy").exists)
+        showInEntry.click()
+        XCTAssertFalse(element("tool-mobile-allow-launch").isEnabled, "Launching needs the tool to be visible on the phone.")
+
+        attachScreenshot(named: "termipad-mobile-entry")
+        element("tool-edit-cancel").click()
     }
 
     private func launchApp(openSettings: Bool = false, forceRecovery: Bool = false, seedTool: Bool = false) {

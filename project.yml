@@ -23,15 +23,27 @@ settings:
     STRING_CATALOG_GENERATE_SYMBOLS: "YES"
     ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: "YES"
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "YES"
+packages:
+  # Keep in step with Package.swift (why 1.11.x is explained there).
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    minorVersion: 1.11.2
 targets:
   TermiPad:
     type: application
     platform: macOS
     sources:
       - path: Sources
+      # The Mac icon; without it the app shows the generic icon in the Dock and Finder.
+      - path: Assets.xcassets
+    dependencies:
+      - package: SwiftTerm
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.termipad.app
+        # Compared with the latest GitHub release by the update check.
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
         PRODUCT_NAME: TermiPad
         # M4 fixed signing (2026-09-18): the ad hoc signature changes on every build, and the keychain item's
         # ACL is bound to the old signature → repeated authorization prompts after every rebuild. Switch to the Apple Development
@@ -45,10 +57,6 @@ targets:
         INFOPLIST_KEY_NSAppleEventsUsageDescription: "TermiPad needs to control the terminal you choose in order to open it and run the commands you confirm."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         DEAD_CODE_STRIPPING: "YES"
-    scheme:
-      testTargets:
-        - TermiPadTests
-        - TermiPadUITests
 
   TermiPadTests:
     type: bundle.unit-test
@@ -77,6 +85,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.termipad.uitests
         GENERATE_INFOPLIST_FILE: "YES"
         TEST_TARGET_NAME: TermiPad
+        CODE_SIGN_ENTITLEMENTS: UITests/TermiPadUITests.entitlements
         DEAD_CODE_STRIPPING: "YES"
 
   TermiPadCompanion:
@@ -91,6 +100,9 @@ targets:
       - path: Sources/MobilePairingCrypto.swift
       - path: Sources/MobilePairingProtocol.swift
       - path: Sources/KeychainStore.swift
+      - path: Sources/CompanionLockPolicy.swift
+    dependencies:
+      - package: SwiftTerm
     info:
       path: CompanionApp/Info.plist
       properties:
@@ -106,6 +118,8 @@ targets:
         # Required for local discovery on iOS 14+: without NSLocalNetworkUsageDescription or
         # NSBonjourServices the system silently blocks Bonjour — verify-macos.sh has a guard
         NSLocalNetworkUsageDescription: TermiPad Companion discovers and pairs with your Mac only on the same Wi-Fi local network; it never connects to the public internet.
+        # xcodegen rewrites Info.plist from this list; without this key iOS kills the app when Face ID is requested.
+        NSFaceIDUsageDescription: TermiPad Companion uses Face ID to protect your pairing credentials and remote actions.
         NSBonjourServices:
           - _termipad-m1._tcp
     settings:
@@ -119,3 +133,15 @@ targets:
         CODE_SIGN_IDENTITY: "Apple Development"
         # Free personal team (Apple rotated the team ID after signing in again: TEAMID0001 → TEAMID0002)
         DEVELOPMENT_TEAM: ""
+
+schemes:
+  TermiPad:
+    build:
+      targets:
+        TermiPad: all
+    test:
+      # Automatic screenshots show the whole desktop; the UI tests attach pictures of the app window instead.
+      captureScreenshotsAutomatically: false
+      targets:
+        - TermiPadTests
+        - TermiPadUITests

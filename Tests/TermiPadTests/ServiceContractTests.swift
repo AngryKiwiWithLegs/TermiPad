@@ -170,6 +170,78 @@ final class GitHubServiceMatchScoreTests: XCTestCase {
 // MARK: - AppCopy
 
 final class AppCopyTests: XCTestCase {
+    func testRemoteTerminalTextExistsInBothLanguages() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["Sources/PreferencesView.swift", "Sources/RemoteTerminalView.swift",
+                     "Sources/TailnetTunnelService.swift", "Sources/MobilePairingService.swift"] {
+            let source = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            for match in source.matches(of: #/AppCopy\.(?:text|format)\("([A-Za-z]+)"|copy\("([A-Za-z]+)"\)/#) {
+                guard let key = (match.1 ?? match.2).map(String.init) else { continue }
+                let chinese = AppCopy.text(key, language: .simplifiedChinese)
+                XCTAssertNotEqual(chinese, key)
+                XCTAssertNotEqual(AppCopy.text(key, language: .english), key)
+                if key != "aiAPIKey" { XCTAssertNotEqual(chinese, AppCopy.text(key, language: .english)) } // "API Key" in both
+            }
+        }
+    }
+
+    /// A revoked phone is refused in silence, so the phone must offer a way to forget the Mac and pair again, and
+    /// only the user may take it: the app never forgets a pairing because a connection was closed.
+    func testPhoneOffersForgetThisMacOnlyAsAUserAction() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let view = try String(contentsOf: root.appendingPathComponent("CompanionApp/ContentView.swift"), encoding: .utf8)
+        let app = try String(contentsOf: root.appendingPathComponent("CompanionApp/CompanionApp.swift"), encoding: .utf8)
+        let failedScreen = try XCTUnwrap(view.range(of: "case .failed(let message):"))
+        let forget = try XCTUnwrap(view.range(of: "companion-forget-mac"))
+        XCTAssertLessThan(failedScreen.lowerBound, forget.lowerBound, "The button sits on the connection-failed screen.")
+        XCTAssertEqual(view.components(separatedBy: "client.unpair()").count - 1, 1,
+                       "Only the confirmed button forgets the Mac.")
+        XCTAssertEqual(app.components(separatedBy: ".unpair()").count - 1, 0, "The app never calls unpair on its own.")
+        let silentClose = try XCTUnwrap(app.range(of: "resume received no MacResumeHello"))
+        let afterClose = app[silentClose.lowerBound...].prefix(400)
+        XCTAssertFalse(afterClose.contains("CompanionPairingStore.clear()"),
+                       "A closed connection keeps the pairing; the user decides.")
+    }
+
+    /// The keys are the English text itself, so changing a sentence in code silently loses its translation.
+    func testPhoneTranslationsMatchTheCode() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let table = try XCTUnwrap(NSDictionary(contentsOf: root.appendingPathComponent(
+            "CompanionApp/zh-Hans.lproj/Localizable.strings")) as? [String: String])
+        var code = ""
+        for folder in ["CompanionApp", "Sources"] {
+            let files = try FileManager.default.contentsOfDirectory(
+                at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+            for file in files where file.pathExtension == "swift" { code += try String(contentsOf: file, encoding: .utf8) }
+        }
+        // Interpolated sentences are written with a placeholder in the table.
+        let plainCode = code.replacing(#/\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/#, with: "%@")
+        for key in table.keys {
+            XCTAssertTrue(
+                plainCode.contains("\"" + key.replacingOccurrences(of: "%lld", with: "%@") + "\"")
+                    || code.contains("\"\(key)\""), "Not used in code: \(key)")
+        }
+        let phone = try String(contentsOf: root.appendingPathComponent("CompanionApp/CompanionApp.swift"), encoding: .utf8)
+        let service = try ["MobilePairingService", "MobileTaskConsoleService"].map {
+            try String(contentsOf: root.appendingPathComponent("Sources/\($0).swift"), encoding: .utf8)
+        }.joined()
+        for match in phone.matches(of: #/\.failed\("([^"\\]+)"\)/#) {
+            XCTAssertNotNil(table[String(match.1)], "Not translated: \(match.1)")
+        }
+        for match in service.matches(of: #/(?:reason: |reason = |return |reject\()"([A-Z][^"\\]+\.)"/#) {
+            XCTAssertNotNil(table[String(match.1)], "Not translated: \(match.1)")
+        }
+        for task in FixedTaskCatalog.definitions {
+            XCTAssertEqual(table[task.purposeEnglish], task.purposeChinese)
+        }
+        for match in code.matches(of: #/[^A-Za-z]localized\("([^"]+)"\)/#) {
+            XCTAssertNotNil(table[String(match.1)], "Not translated: \(match.1)")
+        }
+    }
+
     /// AppCopy.text is the only channel for all UI text. Any key that does not exist should return
     /// the key itself unchanged (so missing translations are easy to spot during development) rather than an empty string (easy to overlook).
     func testTextReturnsKeyItselfForMissing() {

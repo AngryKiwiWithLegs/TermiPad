@@ -199,6 +199,15 @@ struct BackupRestoreSummary: Equatable {
     var updatedCandidates = 0
 
     var totalChanges: Int { addedTools + updatedTools + addedCandidates + updatedCandidates }
+
+    func message(_ language: AppLanguage) -> String {
+        switch language {
+        case .simplifiedChinese:
+            return "新增 \(addedTools) 个工具，更新 \(updatedTools) 个工具；新增 \(addedCandidates) 个候选，更新 \(updatedCandidates) 个候选。"
+        case .english:
+            return "\(addedTools) tools added, \(updatedTools) tools updated; \(addedCandidates) candidates added, \(updatedCandidates) candidates updated."
+        }
+    }
 }
 
 enum BackupService {
@@ -231,18 +240,18 @@ enum BackupService {
         var toolsByPath: [String: TerminalTool] = [:]
         for tool in existingTools {
             toolsByID[tool.id] = tool
-            toolsByPath[normalizedPath(tool.executablePath)] = tool
+            if let path = pathKey(tool.executablePath) { toolsByPath[path] = tool }
         }
 
         for record in backup.tools {
-            if let existing = toolsByID[record.id] ?? toolsByPath[normalizedPath(record.executablePath)] {
+            if let existing = toolsByID[record.id] ?? pathKey(record.executablePath).flatMap({ toolsByPath[$0] }) {
                 record.apply(to: existing, includesSavedVariableValues: backup.includesSavedVariableValues)
                 summary.updatedTools += 1
             } else {
                 let tool = record.makeTool(includesSavedVariableValues: backup.includesSavedVariableValues)
                 modelContext.insert(tool)
                 toolsByID[tool.id] = tool
-                toolsByPath[normalizedPath(tool.executablePath)] = tool
+                if let path = pathKey(tool.executablePath) { toolsByPath[path] = tool }
                 summary.addedTools += 1
             }
         }
@@ -251,17 +260,17 @@ enum BackupService {
         var candidatesByPath: [String: CandidateTool] = [:]
         for candidate in existingCandidates {
             candidatesByID[candidate.id] = candidate
-            candidatesByPath[normalizedPath(candidate.executablePath)] = candidate
+            if let path = pathKey(candidate.executablePath) { candidatesByPath[path] = candidate }
         }
         for record in backup.candidates {
-            if let existing = candidatesByID[record.id] ?? candidatesByPath[normalizedPath(record.executablePath)] {
+            if let existing = candidatesByID[record.id] ?? pathKey(record.executablePath).flatMap({ candidatesByPath[$0] }) {
                 record.apply(to: existing)
                 summary.updatedCandidates += 1
             } else {
                 let candidate = record.makeCandidate()
                 modelContext.insert(candidate)
                 candidatesByID[candidate.id] = candidate
-                candidatesByPath[normalizedPath(candidate.executablePath)] = candidate
+                if let path = pathKey(candidate.executablePath) { candidatesByPath[path] = candidate }
                 summary.addedCandidates += 1
             }
         }
@@ -276,8 +285,10 @@ enum BackupService {
         return "TermiPad-backup-\(formatter.string(from: now)).json"
     }
 
-    private static func normalizedPath(_ value: String) -> String {
-        (value as NSString).standardizingPath.lowercased()
+    /// None for a tool added by hand without a path: such tools are different tools, not the same one.
+    private static func pathKey(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : (trimmed as NSString).standardizingPath.lowercased()
     }
 }
 
@@ -287,7 +298,9 @@ enum BackupServiceError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unsupportedSchema(let version):
-            return "This backup uses an unsupported data version: \(version)."
+            return AppLanguage.current == .simplifiedChinese
+                ? "不支持此备份的数据版本：\(version)。"
+                : "This backup uses an unsupported data version: \(version)."
         }
     }
 }

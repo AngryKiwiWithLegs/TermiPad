@@ -1,5 +1,7 @@
 # TermiPad T0 pre-development notes and preparation checklist
 
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
 **Applies when:** After the stage 0 icon system acceptance and before entering the T0 local task policy core on the Mac.
 
 **Purpose:** T0 handles "one-off temporary tasks" for the first time. It is not an ordinary UI extension, so the execution scope, result boundary, and verification evidence need to be frozen first. This checklist does not ask the user to apply for an Apple Developer account, buy a domain, create a Bot, or provide any token now.

@@ -1,6 +1,6 @@
 # TermiPad P2: discovery, controlled install, and dependency governance design
 
-**Status:** P2-A has passed real macOS verification; P2-B controlled install review and P2-C read-only environment report have entered the implementation batch and await consolidated real macOS verification. Automatic install, upgrade, uninstall, and cross-ecosystem dependency arbitration remain unimplemented.
+**Status:** P2-A, P2-B, and P2-C are implemented and verified on real macOS. Automatic install, upgrade, uninstall, and cross-ecosystem dependency arbitration are not implemented. See `docs/README.md` for what is current.
 
 **Scope:** A private native macOS Swift/SwiftUI app. This document splits the original plan's "GitHub trending project discovery, browsing, one-click install" and "dependency governance" into verifiable product phases; it never turns recommendation metadata, READMEs, AI output, or network responses directly into executable commands.
 

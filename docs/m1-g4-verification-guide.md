@@ -1,5 +1,7 @@
 # M1 G4 two-device verification guide (free Apple ID signing)
 
+> **Acceptance record of September 2026.** To install and pair today, use `docs/iphone-guide.md`. The red line below that the phone never sees terminal output was withdrawn for terminals by `docs/m6-remote-terminal.md`.
+
 **Applies when:** After the Mac-side implementation on the `feature/m1-local-network-pairing` branch is merged and before G4 is declared passed.
 
 **Premise:** `docs/m0-m1-mobile-entry-design.md` §3.1/§6 (updated 2026-09-06) — a free Apple ID (personal team) supports real-device **development verification**; long-term install / TestFlight / external distribution still need a paid membership.

@@ -2,6 +2,8 @@
 
 **Audit scope:** The features, reliability, recovery, and local efficiency capabilities of the private macOS Swift/SwiftUI app. This document does not confuse "the code runs" with "ready for external distribution".
 
+> **Dated record.** It covers the Mac app up to P2. Tasks, MCP, the iPhone companion, and the remote terminal came later; see `docs/product-roadmap.md`.
+
 ## Current conclusion
 
 TermiPad's original P0 goals and the P1 capabilities that do not depend on a developer account have reached the finishing stage of implementation. The core workflow remains: **scan interactive CLIs the user installed deliberately → confirm in the review inbox → launch or copy with a local command and variable form → manage and recover on this Mac**. Network enrichment, update checks, and the diagnostic package are all add-ons the user opts into and do not change this local-first boundary.
@@ -14,7 +16,7 @@ TermiPad's original P0 goals and the P1 capabilities that do not depend on a dev
 | P0: recovery and verification | Done | JSON backup/preview/merge, old schema compatibility, reopening a fixed SwiftData store, consolidated macOS verification. |
 | P1: frequent actions | Done | Favorites, recents, menu bar entry, and in-app keyboard shortcuts. |
 | P1: diagnostics | Done | Local ring event log, privacy-preserving JSON diagnostic package, export and clearing initiated by the user. |
-| P1: update notices | Done | Off by default, manual HTTPS JSON read by the user, notifies only and never downloads/installs/executes. |
+| P1: update notices | Done | Off by default; asks the fixed GitHub releases address when the user clicks, notifies only, and never downloads/installs/executes. |
 | P1: iCloud sync | External gate, design complete | Defaults to `cloudKitDatabase: .none`, and the account, CloudKit container, conflict, migration, and two-device acceptance conditions are recorded; see `docs/icloud-sync-design-gate.md`. No fake implementation without account/container configuration. |
 | P2-A: Project Discovery Preview | Done and passed real macOS verification | Off by default; only a manual user refresh of the fixed public GitHub CLI query; ETag cache, rate-limit backoff, non-fork / non-archived filtering, explainable ranking, and the local cache are all implemented. It does not install software, generate commands, collect projects automatically, or upload local tool data. |
 | P2-B: controlled install review | Implemented and verified on real macOS | Only the built-in statically reviewed Homebrew core formula catalog (13 formulae, Sources/ControlledInstallPlan.swift:71-85); exact repository mapping; shows the expected CLI, review revision, date, and fixed command; it can be handed to the chosen terminal or copied only after the user explicitly checks the box and confirms manually. It does not install in-app, read README commands, support taps/casks, or collect automatically. |

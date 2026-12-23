@@ -1,6 +1,6 @@
 # M2 remote secure session design — built-in tunnel (M2a batch)
 
-**Status:** Design review draft (2026-09-08). Review first, then implement; this document claims no capability as implemented.
+**Status:** Implemented (M2a) and accepted over cellular on 2026-09-09. This is the original design from 2026-09-08; the plain wording "to be built" is historical. See `docs/README.md` for what is current.
 
 **Parent documents:** `docs/product-roadmap.md` §5 stage 5 (M2 — remote secure session, including the 2026-09-08 transport technology decision); `docs/m0-m1-mobile-entry-design.md` (pairing/encryption/revocation layer, reused unchanged by M2).
 

@@ -90,7 +90,32 @@ final class MobilePairingProtocolTests: XCTestCase {
             Set(PairedDeviceOperation.allCases.map(\.rawValue)),
             Set(["listTools", "requestLaunch", "listScopes", "listFixedTasks",
                  "requestTaskProposal", "getTaskStatus", "cancelTask", "heartbeat",
-                 "openTaskStream", "closeTaskStream", "respondInteraction"]))
+                 "openTaskStream", "closeTaskStream", "respondInteraction",
+                 // M6 (docs/m6-remote-terminal.md): free-form input is a deliberate product decision.
+                 "listTerminals", "openTerminal", "attachTerminal",
+                 "terminalInput", "terminalResize", "closeTerminal"]))
+    }
+
+    /// Everything a request could ever send, with every field filled in. M6 added only the four terminal fields.
+    func testRequestFieldSetIsLocked() throws {
+        let request = MobilePairingRequest(
+            operation: .terminalInput, requestID: UUID(), toolID: UUID(), taskKind: "k", projectScopeID: UUID(),
+            taskIntentID: UUID(), streamResumeOffset: 1, interactionSelection: "s", terminalID: UUID(),
+            terminalInput: Data([3]), terminalCols: 80, terminalRows: 24)
+        let json = try JSONEncoder().encode(request)
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: json) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), Set([
+            "operation", "requestID", "toolID", "taskKind", "projectScopeID", "taskIntentID",
+            "streamResumeOffset", "interactionSelection",
+            "terminalID", "terminalInput", "terminalCols", "terminalRows"]))
+        XCTAssertEqual(try JSONDecoder().decode(MobilePairingRequest.self, from: json), request)
+    }
+
+    /// A Mac without M6 answers a launch without terminalID, and the phone must still understand it.
+    func testLaunchResponseWithoutTerminalStillDecodes() throws {
+        let decoded = try JSONDecoder().decode(
+            MobileLaunchResponse.self, from: Data(#"{"status":"accepted"}"#.utf8))
+        XCTAssertNil(decoded.terminalID)
     }
 
     // MARK: - AEAD envelope

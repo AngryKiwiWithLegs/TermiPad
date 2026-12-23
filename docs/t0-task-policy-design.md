@@ -1,6 +1,6 @@
 # T0: local restricted task policy core
 
-**Status:** In the implementation batch; this phase runs no tasks, creates no processes, and connects to no network, MCP, phone, PWA, Telegram, or PTY.
+**Status:** Implemented and verified on real macOS. T0 itself still runs nothing; the layers built on it are T1, T2, and the phone's New Task tab. See `docs/README.md` for what is current.
 
 ## Goal
 

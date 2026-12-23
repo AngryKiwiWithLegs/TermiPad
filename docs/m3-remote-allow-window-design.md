@@ -1,6 +1,8 @@
 # M3 remote allow window design — daily unlock + confirmation-free trust window
 
-**Status:** Design review draft (2026-09-14). Review first, then implement; this document claims no capability as implemented.
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
+**Status:** Implemented. This is the original design from 2026-09-14. See `docs/README.md` for what is current.
 
 **Parent documents:** `docs/product-roadmap.md` §5 stage 6 (M3); `docs/m2b-remote-task-console-design.md` §4 defense line 3 (this design lands its "daily local unlock" item) and the preview in §9.
 

@@ -2,9 +2,9 @@
 
 **Source:** Aligned with row 5 of `docs/t0-development-preparation-checklist.md` §6, "macOS external distribution: Developer ID, Hardened Runtime, notarization, Gatekeeper cold start test — still an external release gate" + stage 7 of `docs/product-roadmap.md` + `docs/private-beta-release-audit.md` §2 "current blockers".
 
-**Status:** Stage 3 takeover commit 3.1 (2026-08-29, zcode). **Documentation + script skeleton** — `scripts/release-build.sh` is in place (placeholder signing / notarization / staple steps that degrade to printing without the external conditions); **the full flow cannot** run in the current environment (it depends on an Apple Developer Program account + certificate + notary profile).
+**Status:** The script and this guide are in place. The full flow cannot run yet: it needs a paid Apple Developer account, a Developer ID certificate, and a notary profile.
 
-**Scope:** The current `project.yml` explicitly uses ad hoc signing (`CODE_SIGN_IDENTITY: "-"`) and `ENABLE_HARDENED_RUNTIME: NO` (`project.yml:18-20`), which **suits local builds on a development machine and UI Runner verification**. It is **not** a Developer ID distribution configuration. This document + `scripts/release-build.sh` provide the full flow for **switching to Developer ID distribution**, but **actual signing/notarization** depends on the external conditions in §1 of this document.
+**Scope:** Everyday builds sign the app with an Apple Development certificate, and the verification script signs ad hoc; `ENABLE_HARDENED_RUNTIME` is `NO`. Neither is a Developer ID distribution configuration. This document and `scripts/release-build.sh` describe the switch to one.
 
 ## 1. External conditions (required to run the full flow)
 
@@ -35,7 +35,7 @@
    └──────────────────────────────────────────────────────┘
                               ↓
    ┌──────────────────────────────────────────────────────┐
-   │ 3. Change project.yml: remove ad hoc signing and        │
+   │ 3. Change project.yml: Developer ID signing, and remove   │
    │    ENABLE_HARDENED_RUNTIME: NO; use the release configuration  │
    │    (to be done in phase 7; this skeleton does not change it directly) │
    └──────────────────────────────────────────────────────┘
@@ -81,7 +81,7 @@
 | `--skip-notarization` | Skip the notarization step (**not recommended** — an un-notarized .app is rejected on a Gatekeeper-enabled Mac) |
 | `--skip-staple` | Skip attaching the staple ticket (not recommended) |
 | `--output-dir <dir>` | Custom output directory (default `./release-build/<timestamp>/`) |
-| `--dmg` | Create a .dmg image (by default only the .xcarchive + .app are produced) |
+| `--dmg` | Create a .dmg image (by default only the .xcarchive + .app are produced). The DMG holds the app and a shortcut to Applications; the .dmg file and the opened disk both show the app icon (`.VolumeIcon.icns` with the custom-icon flag). The script stops if the app has no `AppIcon.icns`. |
 | `-h` / `--help` | Show help (head -30 inside the script) |
 
 ### 3.2 Environment variables
@@ -101,7 +101,7 @@ release-build/<timestamp>/
 ├── TermiPad.entitlements               # entitlements required by Hardened Runtime, written by the script
 ├── TermiPad.xcarchive/                 # output of xcodebuild archive
 │   └── Products/Applications/TermiPad.app
-├── TermiPad.dmg                        # (only with --dmg) output of hdiutil
+├── TermiPad.dmg                        # (only with --dmg) the app, an Applications shortcut, and the app icon
 └── (release-evidence/<timestamp>/ is also created when the self-test runs verify-release-artifact.sh)
 ```
 
@@ -161,7 +161,7 @@ The red lines of `docs/product-roadmap.md` §7 carry over to the release process
 | Red line | How release-build reflects it |
 |---|---|
 | The Mac opens no public terminal | release-build listens on **no** port; notarization is an outbound call to Apple's notary service (one-way) |
-| No arbitrary remote shell | The release binary has the same source as the development build (only the signing configuration in `project.yml` changes) |
+| A shell only for the user's own paired phone | The release binary has the same source as the development build (only the signing configuration in `project.yml` changes) |
 | Commands cannot be rewritten by AI | Hardened Runtime entitlements strictly follow `TermiPad.entitlements` (no `com.apple.security.cs.disable-library-validation`) |
 | Minimal data return | The notarytool upload contains only the .app binary + DMG size metadata and **no** user library, commands, or API key |
 | Local-first | The release build enables a Hardened Runtime sandbox subset (**not** everything — the Apple Events permission is kept to drive Terminal/iTerm/Warp) |

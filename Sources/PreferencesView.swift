@@ -19,8 +19,8 @@ struct PreferencesView: View {
     @AppStorage("TermiPad.discoveryPreviewEnabled") private var discoveryPreviewEnabled = false
     @AppStorage(AIService.baseURLDefaultsKey) private var aiBaseURL = "https://api.openai.com/v1"
     @AppStorage(AIService.modelDefaultsKey) private var aiModel = "gpt-4o-mini"
-    @AppStorage("TermiPad.updateChecksEnabled") private var updateChecksEnabled = false
-    @StateObject private var pairingService = MobilePairingService()
+    @AppStorage(UpdateCheckService.enabledDefaultsKey) private var updateChecksEnabled = false
+    @ObservedObject private var pairingService = MobilePairingService.shared
     @ObservedObject private var tunnelService = TailnetTunnelService.shared
     @ObservedObject private var launchPrompt = MobileLaunchPromptCenter.shared
 
@@ -39,6 +39,7 @@ struct PreferencesView: View {
     @State private var isCheckingForUpdates = false
     @State private var updateAlert: String?
     @State private var updateMessage: String?
+    @State private var releasePageURL: URL?
 
     init(embeddedInNavigation: Bool = false) {
         self.embeddedInNavigation = embeddedInNavigation
@@ -75,12 +76,14 @@ struct PreferencesView: View {
     var body: some View {
         Form {
             Section(AppCopy.text("settingsAppearance", language: language)) {
-                Picker(AppCopy.text("settingsAppearance", language: language), selection: appearance) {
-                    ForEach(AppAppearance.allCases) { option in
-                        Label(option.displayName(language), systemImage: option.symbol).tag(option)
-                    }
+                // A fixed width: the Chinese names are wider than the English ones, and the control must not
+                // change size when the language changes.
+                LabeledContent(AppCopy.text("settingsAppearance", language: language)) {
+                    FixedSegmentedPicker(
+                        options: AppAppearance.allCases.map { ($0, $0.displayName(language)) },
+                        selection: appearance)
+                        .accessibilityLabel(AppCopy.text("settingsAppearance", language: language))
                 }
-                .pickerStyle(.segmented)
             }
 
             Section(AppCopy.text("settingsLanguage", language: language)) {
@@ -112,7 +115,7 @@ struct PreferencesView: View {
             Section(AppCopy.text("toolDiscovery", language: language)) {
                 Toggle(AppCopy.text("autoEnrich", language: language), isOn: $autoEnrich)
                 Toggle(AppCopy.text("showIgnored", language: language), isOn: $showIgnoredCandidates)
-                Text(AppCopy.text("scanPreferenceHint", language: language))
+                AppCopy.reserved("scanPreferenceHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -126,7 +129,7 @@ struct PreferencesView: View {
                     }
                     .accessibilityIdentifier("settings-clear-discovery-cache")
                 }
-                Text(AppCopy.text("discoverySettingsHint", language: language))
+                AppCopy.reserved("discoverySettingsHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -142,112 +145,18 @@ struct PreferencesView: View {
                         if isCheckingForUpdates { ProgressView().controlSize(.small) }
                     }
                 }
-                Text(AppCopy.text("updateChecksHint", language: language))
+                AppCopy.reserved("updateChecksHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section(AppCopy.text("mobileCompanion", language: language)) {
-                HStack {
-                    if case .listening(let code, let fingerprint) = pairingService.state {
-                        Button(AppCopy.text("mobileCompanionDisable", language: language), action: pairingService.stopPairing)
-                            .accessibilityIdentifier("settings-mobile-companion-disable")
-                        Spacer()
-                        Label(AppCopy.text("mobileCompanionListening", language: language), systemImage: "dot.radiowaves.left.and.right")
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    } else if case .failed(let message) = pairingService.state {
-                        Button(AppCopy.text("mobileCompanionEnable", language: language), action: pairingService.startPairing)
-                            .accessibilityIdentifier("settings-mobile-companion-enable")
-                        Spacer()
-                        Label(AppCopy.format("mobileCompanionFailed", message, language: language), systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    } else {
-                        Button(AppCopy.text("mobileCompanionEnable", language: language), action: pairingService.startPairing)
-                            .accessibilityIdentifier("settings-mobile-companion-enable")
-                        Spacer()
-                        Text(AppCopy.text("mobileCompanionOff", language: language))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if case .listening(let code, let fingerprint) = pairingService.state {
-                    HStack {
-                        Text(AppCopy.text("mobileCompanionPairingCode", language: language))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(code)
-                            .font(.system(.body, design: .monospaced).bold())
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("settings-mobile-companion-code")
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(AppCopy.text("mobileCompanionFingerprint", language: language))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(fingerprint)
-                            .font(.system(.caption, design: .monospaced))
-                            .textSelection(.enabled)
-                    }
-                }
-                let active = pairingService.activePairedDevices
-                if active.isEmpty {
-                    Text(AppCopy.text("mobileCompanionNoPairedDevices", language: language))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(active) { device in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(device.displayName)
-                                    .font(.body)
-                                Text(device.pairedAt.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(AppCopy.text("mobileCompanionRevoke", language: language), role: .destructive) {
-                                pairingService.revoke(id: device.id)
-                            }
-                            .accessibilityIdentifier("settings-mobile-companion-revoke-\(device.id.uuidString)")
-                        }
-                    }
-                }
-                Text(AppCopy.text("mobileCompanionHint", language: language))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            MobileCompanionSection(language: language)
+            MobileEntryListSection(language: language)
 
             // M2a remote tunnel (docs/m2-secure-remote-session-design.md §5)
             Section(AppCopy.text("mobileTunnel", language: language)) {
-                HStack {
-                    Toggle(AppCopy.text("mobileTunnel", language: language), isOn: Binding(
-                        get: { UserDefaults.standard.bool(forKey: TailnetTunnelService.enabledDefaultsKey) },
-                        set: { tunnelService.setEnabled($0) }))
-                        .labelsHidden()
-                        .accessibilityIdentifier("settings-mobile-tunnel-toggle")
-                    Text(AppCopy.text("mobileTunnel", language: language))
-                    Spacer()
-                    switch tunnelService.state {
-                    case .off:
-                        Text(AppCopy.text("mobileTunnelOff", language: language))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    case .detecting:
-                        ProgressView().controlSize(.small)
-                    case .ready(let endpoint):
-                        Label(AppCopy.format("mobileTunnelReady", endpoint, language: language), systemImage: "checkmark.shield")
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    case .failed(let message):
-                        Label(AppCopy.format("mobileTunnelFailed", message, language: language), systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
-                }
-                Text(AppCopy.text("mobileTunnelHint", language: language))
+                MobileTunnelRow(language: language)
+                AppCopy.reserved("mobileTunnelHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 // M3 daily remote window (docs/m3-remote-allow-window-design.md §3.4):
@@ -270,7 +179,7 @@ struct PreferencesView: View {
                     Text(AppCopy.text("remoteOutputVisibilityFull", language: language)).tag(MobileTaskConsoleService.OutputVisibility.full)
                 }
                 .accessibilityIdentifier("settings-output-visibility-picker")
-                Text(AppCopy.text("remoteOutputVisibilityHint", language: language))
+                AppCopy.reserved("remoteOutputVisibilityHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -297,22 +206,41 @@ struct PreferencesView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-                Text(AppCopy.text("aiConfigurationHint", language: language))
+                AppCopy.reserved("aiConfigurationHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section(AppCopy.text("dataManagement", language: language)) {
                 Toggle(AppCopy.text("includeSavedValues", language: language), isOn: $includeSavedVariableValues)
-                Text(AppCopy.text("backupHint", language: language))
+                AppCopy.reserved("backupHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                // Each file panel hangs on its own button: on macOS 26 only the last of several on one view opens.
                 HStack {
                     Button(AppCopy.text("exportBackup", language: language), action: prepareBackupExport)
                         .accessibilityIdentifier("settings-export-backup")
+                        .fileExporter(
+                            isPresented: $isExportingBackup,
+                            document: backupDocument,
+                            contentType: .json,
+                            defaultFilename: BackupService.suggestedFileName()
+                        ) { result in
+                            switch result {
+                            case .success:
+                                DiagnosticsStore.shared.record(.backupExported, itemCount: tools.count + candidates.count)
+                                backupMessage = AppCopy.text("backupExported", language: language)
+                            case .failure(let error):
+                                backupMessage = backupFailureMessage(error)
+                            }
+                            backupDocument = nil
+                        }
                     Button(AppCopy.text("importBackup", language: language)) {
                         isImportingBackup = true
+                    }
+                    .fileImporter(isPresented: $isImportingBackup, allowedContentTypes: [.json]) { result in
+                        handleBackupImport(result)
                     }
                 }
             }
@@ -321,15 +249,29 @@ struct PreferencesView: View {
                 HStack {
                     Button(AppCopy.text("exportDiagnostics", language: language), action: prepareDiagnosticsExport)
                         .accessibilityIdentifier("settings-export-diagnostics")
+                        .fileExporter(
+                            isPresented: $isExportingDiagnostics,
+                            document: diagnosticDocument,
+                            contentType: .json,
+                            defaultFilename: "TermiPad-diagnostics-\(diagnosticFileTimestamp())"
+                        ) { result in
+                            switch result {
+                            case .success:
+                                diagnosticMessage = AppCopy.text("diagnosticsExported", language: language)
+                            case .failure:
+                                diagnosticMessage = AppCopy.text("diagnosticsExportFailed", language: language)
+                            }
+                            diagnosticDocument = nil
+                        }
                     Button(AppCopy.text("clearDiagnostics", language: language), role: .destructive, action: clearDiagnostics)
                 }
-                Text(AppCopy.text("diagnosticsHint", language: language))
+                AppCopy.reserved("diagnosticsHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section(AppCopy.text("dataPrivacy", language: language)) {
-                Text(AppCopy.text("privacyHint", language: language))
+                AppCopy.reserved("privacyHint", language: language)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -359,6 +301,9 @@ struct PreferencesView: View {
             get: { updateMessage != nil },
             set: { if !$0 { updateMessage = nil } }
         )) {
+            if let releasePageURL {
+                Button(AppCopy.text("openReleasePage", language: language)) { openURL(releasePageURL) }
+            }
             Button(AppCopy.text("ok", language: language), role: .cancel) { updateMessage = nil }
         } message: {
             Text(updateMessage ?? "")
@@ -380,45 +325,10 @@ struct PreferencesView: View {
         } message: {
             Text(importPreviewMessage)
         }
-        .fileExporter(
-            isPresented: $isExportingBackup,
-            document: backupDocument,
-            contentType: .json,
-            defaultFilename: BackupService.suggestedFileName()
-        ) { result in
-            switch result {
-            case .success:
-                DiagnosticsStore.shared.record(.backupExported, itemCount: tools.count + candidates.count)
-                backupMessage = AppCopy.text("backupExported", language: language)
-            case .failure(let error):
-                backupMessage = backupFailureMessage(error)
-            }
-            backupDocument = nil
-        }
-        .fileImporter(isPresented: $isImportingBackup, allowedContentTypes: [.json]) { result in
-            handleBackupImport(result)
-        }
-        .fileExporter(
-            isPresented: $isExportingDiagnostics,
-            document: diagnosticDocument,
-            contentType: .json,
-            defaultFilename: "TermiPad-diagnostics-\(diagnosticFileTimestamp())"
-        ) { result in
-            switch result {
-            case .success:
-                diagnosticMessage = AppCopy.text("diagnosticsExported", language: language)
-            case .failure:
-                diagnosticMessage = AppCopy.text("diagnosticsExportFailed", language: language)
-            }
-            diagnosticDocument = nil
-        }
         .scrollContentBackground(.hidden)
         .background(theme.contentSurface)
         .padding(20)
         .frame(maxWidth: embeddedInNavigation ? .infinity : 560, alignment: .topLeading)
-        .onAppear {
-            pairingService.configure(modelContext: modelContext)
-        }
         // The phone launch / task confirmation prompt has been lifted to the app's root view (TermiPadApp's
         // MobileLaunchConfirmationRootView) — it must be able to appear even when the user is not on the Settings page,
         // and keeping it mounted here would show a duplicate prompt alongside the root view.
@@ -467,30 +377,25 @@ struct PreferencesView: View {
         Task { @MainActor in
             defer { isCheckingForUpdates = false }
             let result = await UpdateCheckService.check()
+            if case .updateAvailable(_, let url) = result { releasePageURL = url } else { releasePageURL = nil }
             updateMessage = updateCheckMessage(for: result)
         }
     }
 
-    /// Turn a CheckResult into alert text the user sees. Same as CheckResult's
-    /// displaySummary, but via the i18n templates (zh/en each have different copy).
     private func updateCheckMessage(for result: UpdateCheckService.CheckResult) -> String {
         switch result {
-        case .neverChecked:
-            return AppCopy.text("updateCheckNever", language: language)
-        case .upToDate(let latest, _):
+        case .upToDate(let latest):
             return AppCopy.format("updateCheckUpToDate", latest, language: language)
         case .updateAvailable(let latest, _):
             return AppCopy.format("updateCheckAvailableBody", latest, language: language)
-        case .checkFailed(let reason):
-            return AppCopy.format("updateCheckFailed", reason, language: language)
+        case .noRelease:
+            return AppCopy.text("updateCheckNoRelease", language: language)
+        case .checkFailed:
+            return AppCopy.text("updateCheckFailed", language: language)
         case .disabled:
             return AppCopy.text("updateCheckDisabled", language: language)
         }
     }
-
-    /// Turn a CheckResult into alert content: on an upgrade show the "Open on GitHub" button,
-    /// otherwise show only the status text. The source of truth is UpdateCheckService — this function
-    /// only translates the enum into AppCopy templates and makes no network calls.
 
     private func prepareDiagnosticsExport() {
         do {
@@ -561,7 +466,7 @@ struct PreferencesView: View {
                 itemCount: summary.addedTools + summary.updatedTools + summary.addedCandidates + summary.updatedCandidates
             )
             pendingImportedBackup = nil
-            backupMessage = restoreSummaryMessage(summary)
+            backupMessage = summary.message(language)
         } catch {
             backupMessage = backupFailureMessage(error)
         }
@@ -572,51 +477,51 @@ struct PreferencesView: View {
         let prefix = AppCopy.text("backupImportFailed", language: language)
         return "\(prefix) \(error.localizedDescription)"
     }
-
-    private func restoreSummaryMessage(_ summary: BackupRestoreSummary) -> String {
-        if language == .simplifiedChinese {
-            return "新增 \(summary.addedTools) 个工具，更新 \(summary.updatedTools) 个工具；新增 \(summary.addedCandidates) 个候选，更新 \(summary.updatedCandidates) 个候选。"
-        }
-        return "\(summary.addedTools) tools added, \(summary.updatedTools) tools updated; \(summary.addedCandidates) candidates added, \(summary.updatedCandidates) candidates updated."
-    }
 }
-
 
 /// M3 Today's Remote Window section (a separate view — it needs its own LAContext state).
 struct RemoteAllowWindowSection: View {
     @ObservedObject private var allowWindow = RemoteAllowWindow.shared
     @AppStorage("TermiPad.language") private var languageRawValue = AppLanguage.defaultLanguage.rawValue
     @State private var authErrorMessage: String?
+    @AppStorage(RemoteAllowWindow.staysOpenWhileLockedKey)
+    private var staysOpenWhileLocked = RemoteAllowWindow.staysOpenWhileLockedByDefault
 
     private var language: AppLanguage {
         AppLanguage(rawValue: languageRawValue) ?? .defaultLanguage
     }
 
+    private func copy(_ key: String) -> String { AppCopy.text(key, language: language) }
+
     var body: some View {
-        Section("Today's Remote Window (M3)") {
+        Section(copy("remoteWindowTitle")) {
             HStack {
                 if allowWindow.isOpen {
-                    Label("On — phone actions need no confirmation for the rest of today", systemImage: "checkmark.shield")
+                    Label(copy("remoteWindowOn"), systemImage: "checkmark.shield")
                         .foregroundStyle(.green)
                     Spacer()
-                    Text("\(formatRemaining(allowWindow.secondsRemaining)) remaining")
+                    Text(String(format: copy("remoteWindowRemaining"), formatRemaining(allowWindow.secondsRemaining)))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Button("Close", role: .destructive) {
+                    Button(copy("remoteWindowClose"), role: .destructive) {
                         allowWindow.close()
                         LockStateMonitor.shared.setActive(false)
                     }
                 } else {
-                    Button("Open Today's Remote Window") { openWindowWithAuth() }
+                    Button(copy("remoteWindowOpen")) { openWindowWithAuth() }
                         .accessibilityIdentifier("settings-remote-allow-open")
                 }
             }
+            // Takes effect when the window is opened, so weakening it always goes through Touch ID / the password.
+            Toggle(copy("remoteWindowWhileLocked"), isOn: $staysOpenWhileLocked)
+                .disabled(allowWindow.isOpen)
+                .accessibilityIdentifier("settings-remote-allow-while-locked")
             if let authErrorMessage {
                 Text(authErrorMessage)
                     .font(.caption)
                     .foregroundStyle(.red)
             }
-            Text("Once opened, phone launches and tasks need no local confirmation for the rest of today. Locking the Mac, restarting, or revoking pairing closes the window immediately; a new day requires unlocking again.")
+            Text(copy("remoteWindowHint"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -627,16 +532,16 @@ struct RemoteAllowWindowSection: View {
         let context = LocalAuthentication.LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            authErrorMessage = "Touch ID / a password is not set up on this Mac, so the remote window cannot be opened."
+            authErrorMessage = copy("remoteWindowNoAuth")
             return
         }
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open Today's Remote Window") { success, _ in
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: copy("remoteWindowAuthReason")) { success, _ in
             Task { @MainActor in
                 guard success else {
-                    authErrorMessage = "Authentication failed. The window was not opened."
+                    authErrorMessage = copy("remoteWindowAuthFailed")
                     return
                 }
-                RemoteAllowWindow.shared.open(authenticated: true)
+                RemoteAllowWindow.shared.open(authenticated: true, staysOpenWhileLocked: staysOpenWhileLocked)
                 LockStateMonitor.shared.setActive(true)
             }
         }

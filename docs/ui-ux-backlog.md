@@ -2,7 +2,7 @@
 
 ## Local Icon Library, Duplicate Prevention, and Manual Selection
 
-**Status:** The phase-two local icon system is implemented in code; the stable baseline will be updated after one consolidated verification on real macOS.
+**Status:** The local icon system is implemented and verified. Phone collaboration, listed below as pending research, has since been built (`docs/iphone-guide.md`).
 
 The current tool icon strategy uses fixed local semantic mappings for known common CLIs; unrecognized tools fall back deterministically, based on their name, to a limited set of SF Symbol and gradient combinations. This design does not go online, does not read READMEs, does not use remote avatars, and does not let AI rewrite commands or freely generate brand graphics. It works as a safe early default, but combinations may repeat as the number of unknown tools grows.
 

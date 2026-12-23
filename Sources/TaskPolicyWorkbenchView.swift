@@ -52,14 +52,13 @@ struct TaskPolicyWorkbenchView: View {
 
     private var policyHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(copy("localPolicyOnly", english: "Local policy only"), systemImage: "checkmark.shield")
+            Label(copy("仅按本地策略执行", english: "Local policy only"), systemImage: "checkmark.shield")
                 .font(.headline)
-            Text(copy(
-                "T1 只执行已按本地策略批准的固定任务。它不显示交互式终端、不接受远程输入、不保存输出，也不连接网络服务。",
-                english: "T1 only executes fixed tasks approved by local policy. It does not show an interactive terminal, accept remote input, retain output, or connect to a network service."
-            ))
+            reserved(
+                "T1 只执行已按本地策略批准的固定任务。它不显示交互式终端，也不连接网络服务。输出不写入磁盘；末尾部分在内存中最多保留 10 分钟，供已配对的手机查看，可在设置的“任务输出档位”里关闭。",
+                english: "T1 only executes fixed tasks approved by local policy. It does not show an interactive terminal or connect to a network service. Output is never written to disk; the last part stays in memory for at most 10 minutes for a paired phone, which you can turn off under Task Output Visibility in Settings."
+            )
             .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
             Text(persistenceStatus)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -80,10 +79,10 @@ struct TaskPolicyWorkbenchView: View {
                     .foregroundStyle(localMCPEnabled ? Color.green : Color.secondary)
                     .accessibilityIdentifier("task-mcp-persistence-status")
             }
-            Text(copy(
+            reserved(
                 "默认关闭。开启后，只有同一台 Mac 上以 --termipad-mcp-stdio 启动的本机客户端可查询固定任务、提出待本机审阅的任务、读取最小状态或取消任务。它不能批准、执行、读取路径或终端输出。",
                 english: "Off by default. When enabled, only a client launched on this Mac with --termipad-mcp-stdio can list fixed tasks, propose tasks for local review, read minimum state, or cancel tasks. It cannot approve, execute, read paths, or read terminal output."
-            ))
+            )
             .font(.caption)
             .foregroundStyle(.secondary)
         }
@@ -104,11 +103,11 @@ struct TaskPolicyWorkbenchView: View {
                 Button(copy("选择项目文件夹", english: "Choose Project Folder"), action: chooseProjectFolder)
             }
             if scopes.isEmpty {
-                ContentUnavailableView(
-                    copy("尚未选择项目范围", english: "No Project Scope Selected"),
-                    systemImage: "folder.badge.questionmark",
-                    description: Text(copy("先在这台 Mac 上选择一个项目文件夹。路径只保存在本地，不进入备份或诊断。", english: "Choose a project folder on this Mac first. Its path stays local and never enters backup or diagnostics."))
-                )
+                ContentUnavailableView {
+                    Label(copy("尚未选择项目范围", english: "No Project Scope Selected"), systemImage: "folder.badge.questionmark")
+                } description: {
+                    reserved("先在这台 Mac 上选择一个项目文件夹。路径只保存在本地，不进入备份或诊断。", english: "Choose a project folder on this Mac first. Its path stays local and never enters backup or diagnostics.")
+                }
             } else {
                 ForEach(scopes) { scope in
                     HStack(spacing: 12) {
@@ -185,11 +184,11 @@ struct TaskPolicyWorkbenchView: View {
             Text(copy("任务提案", english: "Task Proposals"))
                 .font(.headline)
             if intents.isEmpty {
-                ContentUnavailableView(
-                    copy("尚无任务提案", english: "No Task Proposals"),
-                    systemImage: "checklist.unchecked",
-                    description: Text(copy("在上方创建一条固定、可审阅的本地任务提案。", english: "Create a fixed, reviewable local task proposal above."))
-                )
+                ContentUnavailableView {
+                    Label(copy("尚无任务提案", english: "No Task Proposals"), systemImage: "checklist.unchecked")
+                } description: {
+                    reserved("在上方创建一条固定、可审阅的本地任务提案。", english: "Create a fixed, reviewable local task proposal above.")
+                }
             } else {
                 ForEach(intents) { intent in
                     taskCard(intent)
@@ -244,7 +243,7 @@ struct TaskPolicyWorkbenchView: View {
         case .running:
             HStack {
                 ProgressView().controlSize(.small)
-                Text(copy("正在本机运行；不会显示或保存终端输出。", english: "Running locally; terminal output is neither shown nor retained."))
+                Text(copy("正在本机运行；这里不显示输出。", english: "Running locally; output is not shown here."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button(copy("停止", english: "Stop"), role: .destructive) { stop(intent) }
@@ -423,5 +422,10 @@ struct TaskPolicyWorkbenchView: View {
 
     private func copy(_ chinese: String, english: String) -> String {
         language == .simplifiedChinese ? chinese : english
+    }
+
+    /// A paragraph that keeps the size of its longer translation, so switching the language moves nothing below it.
+    private func reserved(_ chinese: String, english: String) -> ReservedText {
+        ReservedText(shown: copy(chinese, english: english), all: [chinese, english])
     }
 }

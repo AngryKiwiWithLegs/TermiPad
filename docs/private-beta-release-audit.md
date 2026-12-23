@@ -6,6 +6,8 @@
 
 **Audit date:** 2026-08-27.
 
+> **Dated record of 2026-08-27.** It predates the iPhone companion and the remote terminal. The gates in §2 are still open. Since 2026-09-18 the app target signs with an Apple Development certificate instead of ad hoc; that is not a distribution signature either.
+
 > This document is a release gate, not release notes. It records the local engineering work that is finished, and the separate conditions that must still be met before any external tester receives an installer.
 
 ## 1. Baseline completed and verified on a real Mac

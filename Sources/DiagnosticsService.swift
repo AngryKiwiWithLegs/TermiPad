@@ -77,6 +77,8 @@ enum DiagnosticEventKind: String, Codable, CaseIterable {
     case remoteAllowWindowUsed
     /// Recorded once when the phone makes a choice at an M4-3 task interaction point (timestamp only, not the option content).
     case mobileInteractionResponded
+    /// Recorded once when a phone opens an M6 terminal session (timestamp only).
+    case remoteTerminalOpened
     case mcpToolListed
     case mcpTaskProposed
     case mcpTaskStatusRead
@@ -133,7 +135,12 @@ struct PrivacyDiagnosticReport: Codable, Equatable {
 
 /// A small local ring log. Diagnostics leave this Mac only when the user exports them.
 final class DiagnosticsStore {
-    static let shared = DiagnosticsStore()
+    /// UI tests keep their own records, so exporting and clearing there never touches the user's.
+    static let shared = DiagnosticsStore(
+        defaults: ProcessInfo.processInfo.environment["TERMIPAD_UI_TEST_MODE"] == "1"
+            ? UserDefaults(suiteName: "com.termipad.app.ui-tests") ?? .standard
+            : .standard
+    )
 
     private let defaults: UserDefaults
     private let storageKey: String

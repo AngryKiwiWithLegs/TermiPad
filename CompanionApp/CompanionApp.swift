@@ -5,82 +5,20 @@
 import SwiftUI
 import Network
 import CryptoKit
-import LocalAuthentication
 
 @main
 struct TermiPadCompanionApp: App {
     @StateObject private var client = CompanionPairingClient()
-    @StateObject private var appLock = CompanionAppLock()
+    @StateObject private var appLock = CompanionAppLock.shared
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(client)
-                // M2b defense line 1 (design §4): Face ID / device passcode when returning to the foreground.
-                // While locked, the whole UI is covered — a phone thief cannot get past biometrics.
-                .fullScreenCover(isPresented: $appLock.isLocked) {
-                    CompanionLockView(appLock: appLock)
-                }
+                // Fallback in case the lock's own window cannot be created: content is never shown while locked.
+                .overlay { if appLock.isLocked { Color(.systemBackground).ignoresSafeArea() } }
+                .onAppear { appLock.updateCover() }
         }
-    }
-}
-
-/// M2b defense line 1: app foreground lock. On by default (on the lock screen the user can skip it once,
-/// after which it stays unlocked for the session — device-level security falls back to the iOS system lock; the pairing credentials are already
-/// WhenUnlockedThisDeviceOnly).
-@MainActor
-final class CompanionAppLock: ObservableObject {
-    @Published var isLocked = true
-    /// Authentication failure notice (shown on the lock screen; nil means no notice).
-    @Published var authNotice: String?
-
-    func requestUnlock() {
-        let context = LAContext()
-        var error: NSError?
-        // Device passcode fallback: devices without Face ID / Touch ID fall back to the passcode.
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            // Devices with no biometric or passcode protection at all (rare in theory) — do not lock the user out.
-            isLocked = false
-            return
-        }
-        context.evaluatePolicy(
-            .deviceOwnerAuthentication,
-            localizedReason: "Once verified, you can view Mac task status and send actions"
-        ) { [weak self] success, authError in
-            Task { @MainActor in
-                if !success, let laError = authError as? LAError,
-                   laError.code == .biometryLockout {
-                    // Face ID was locked by the system after repeated failures — only the passcode can unlock it (enforced by the system).
-                    self?.authNotice = "Face ID is locked. Enter your device passcode to unlock."
-                }
-                self?.isLocked = !success
-            }
-        }
-    }
-}
-
-/// Lock screen overlay: full-screen cover + unlock button (tapping triggers Face ID).
-struct CompanionLockView: View {
-    @ObservedObject var appLock: CompanionAppLock
-
-    var body: some View {
-        ZStack {
-            Rectangle().fill(.regularMaterial).ignoresSafeArea()
-            VStack(spacing: 16) {
-                Image(systemName: "lock.shield")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-                Text("TermiPad Companion is locked")
-                    .font(.headline)
-                Button("Unlock") {
-                    appLock.requestUnlock()
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("companion-applock-unlock")
-            }
-        }
-        // Do not trigger Face ID automatically in onAppear — the system auth prompt races the overlay in the same frame
-        // and gets hidden behind it (observed by the user on 2026-09-24). The user taps "Unlock" to bring it up.
     }
 }
 
@@ -123,6 +61,8 @@ final class CompanionPairingClient: ObservableObject {
     private var capturedServiceName: String?
     /// When non-nil, send requestLaunch after resume (instead of listTools).
     private var pendingLaunchRequest: (toolID: UUID, name: String)?
+    /// M6: the terminal the Mac runs the launched tool in; the UI opens it and sets this back to nil.
+    @Published var launchedTerminal: OpenedTerminal?
     /// M2b-1: when non-nil, send getTaskStatus after resume (session polling request).
     private var pendingConsoleRequest = false
     // M2b-1 session polling state (design §6: 3-second interval, serial — the next round is scheduled only after the previous
@@ -143,12 +83,31 @@ final class CompanionPairingClient: ObservableObject {
     private let queue = DispatchQueue(label: "com.termipad.companion.network", qos: .userInitiated)
 
     init() {
+        #if DEBUG
+        Self.installTestPairing()
+        #endif
         if let credentials = CompanionPairingStore.loadCredentials() {
             phase = .paired(credentials: credentials)
         } else {
             phase = .noCredentials
         }
     }
+
+    #if DEBUG
+    /// The Simulator cannot pair (no Wi-Fi interface), so debug builds accept a throwaway pairing from
+    /// RemoteTerminalTests.testServeForSimulator through the launch environment.
+    private static func installTestPairing() {
+        struct TestPairing: Decodable {
+            let identity: Data
+            let credentials: CompanionPairingCredentials
+        }
+        guard let value = ProcessInfo.processInfo.environment["TERMIPAD_TEST_PAIRING"],
+              let data = Data(base64Encoded: value),
+              let pairing = try? JSONDecoder().decode(TestPairing.self, from: data) else { return }
+        try? CompanionPairingStore.save(
+            identity: MobilePairingIdentity(privateKeyData: pairing.identity), credentials: pairing.credentials)
+    }
+    #endif
 
     // MARK: - Public actions
 
@@ -809,7 +768,10 @@ final class CompanionPairingClient: ObservableObject {
             let request: MobilePairingRequest
             if let launch = pendingLaunchRequest {
                 Self.diag("MacResumeHello verified, sending requestLaunch tool=\(launch.name)")
-                request = MobilePairingRequest(operation: .requestLaunch, requestID: UUID(), toolID: launch.toolID)
+                // M6: the size says "this phone can show terminals"; the real one follows when the terminal opens.
+                request = MobilePairingRequest(
+                    operation: .requestLaunch, requestID: UUID(), toolID: launch.toolID,
+                    terminalCols: 80, terminalRows: 24)
             } else if let proposal = pendingTaskProposal {
                 Self.diag("MacResumeHello verified, sending requestTaskProposal kind=\(proposal.kind)")
                 request = MobilePairingRequest(
@@ -1028,6 +990,7 @@ final class CompanionPairingClient: ObservableObject {
                 stopConnection()
                 switch response.status {
                 case .accepted:
+                    launchedTerminal = response.terminalID.map { OpenedTerminal(id: $0, title: launch.name) }
                     phase = .launchResult(accepted: true, message: nil)
                 case .rejected:
                     phase = .launchResult(accepted: false, message: response.reason)
@@ -1145,7 +1108,7 @@ final class CompanionPairingClient: ObservableObject {
 
     /// Recover the direct address from the Bonjour instance name: the Mac advertises "TermiPad-192-168-2-81",
     /// and the port is the fixed listenerPort. Returns nil when the name has no address (older Mac builds).
-    nonisolated private static func directAddress(fromServiceName name: String) -> String? {
+    nonisolated static func directAddress(fromServiceName name: String) -> String? {
         guard let range = name.range(of: "\(MobilePairingCrypto.bonjourServiceName)-") else {
             return nil
         }
@@ -1276,6 +1239,8 @@ final class CompanionPairingClient: ObservableObject {
         if case .paired(let credentials) = phase { return credentials }
         return CompanionPairingStore.loadCredentials()
     }
+
+    var isPaired: Bool { currentCredentials != nil }
 
     /// For the UI: whether the keychain holds a remote endpoint (the browsing copy and failure copy branch on this).
     var hasTailnetEndpoint: Bool {

@@ -1,8 +1,10 @@
 # TermiPad overall product roadmap
 
-**Product positioning:** TermiPad is a native macOS **trusted terminal capability manager**. It organizes the CLI workflows the user configured deliberately — explainable and revocable — into icon tools; in later phases it will also offer restricted one-off test tasks, agent collaboration, and a native mobile management app, but it will not evolve into a public remote shell.
+**Product positioning:** TermiPad is a native macOS **trusted terminal capability manager**. It organizes the CLI workflows the user configured deliberately — explainable and revocable — into icon tools; it also offers restricted one-off test tasks, agent collaboration, and a native iPhone companion that can show and operate terminals on the user's own Mac. It never exposes a terminal to the public internet.
 
-**Roadmap status:** Development planning; it does not mean every phase is implemented, verified, signed, or distributable.
+**Roadmap status:** The Mac app and the iPhone companion are both built (§2). Open are the acceptance of the remote terminal on a real iPhone and external distribution.
+
+**Direction change (user decision, 2026-12-18):** a remote terminal on the phone is an important feature. The earlier "never a PTY / remote terminal" red line is withdrawn. The stage descriptions for T0–T2 below still describe those layers correctly: they have no PTY and no shell. The remote terminal is a separate layer with its own gate; see `docs/m6-remote-terminal.md`.
 
 ## 1. North-star scenario
 
@@ -24,7 +26,8 @@ Meanwhile, already stable build, test, deploy, sync, or conversion flows should 
 | **T0 restricted temporary task policy** | Verified on real macOS | The fixed catalog, project scope, local review window, risk, nonce, expiry, cancellation, revocation, and privacy-preserving diagnostics are implemented; it runs no tasks. |
 | **T1 local restricted task executor** | Verified on real macOS | Runs only fixed tasks approved by T0; project scope, fixed executable/arguments, stop, timeout, minimal status / exit code, and empty input/output are implemented. |
 | **T2 local restricted MCP collaboration** | Verified on real macOS and the isolated read-only walkthrough is done | When the user explicitly turns it on and the app is running, the separate local `stdio` server offers, through CFMessagePort, only fixed task / scope queries, task proposals for review, minimal status reads, and cancellation of tasks that have not started; it supports exactly `2025-03-26` and the `2025-11-25` initialization version confirmed with OpenCode 1.14.33. The real-machine OpenCode walkthrough only listed scopes and fixed tasks, and the service was turned off again afterwards; no network or execution rights are opened. |
-| **Native iPhone app** | Later phase | Not implemented, and it should not bypass the later security and acceptance gates. |
+| **Native iPhone app** | Implemented (`CompanionApp/`) | Pairing, tool catalog, launch requests, tasks, and history over the LAN or the user's tailnet. |
+| **M6 remote terminal** | Implemented; mostly accepted on a real iPhone (2026-12-21) | Terminals run by TermiPad can be seen and operated on the Mac and the phone while today's remote window is open. |
 | **External distribution, iCloud, CloudKit** | Not implemented | Limited by external gates such as Apple Developer, signing, notarization, Gatekeeper, and real multi-device testing. |
 
 The verified scope of the private beta, the release restrictions, and the external Apple gates are detailed in `docs/private-beta-release-audit.md`. For now Developer ID, Hardened Runtime, notarization, Gatekeeper cold start, iCloud, or a public release must not be described as done.
@@ -51,12 +54,15 @@ saved commands          one-off command, project boundary, timeout
 Terminal/iTerm/Warp     minimal result return
 ```
 
-### Two execution planes
+The remote terminal (M6) sits beside these two planes: paired iPhone → today's remote window → a terminal session run by TermiPad. It does not go through the task policy, because a shell cannot be restricted command by command.
+
+### Three execution planes
 
 | Execution plane | Suitable work | Command source | External result |
 |---|---|---|---|
 | **Fixed icon tools** | Stable, frequent, verified flows | Fixed commands saved by the user | Fixed states; commands and terminal output are not exposed. |
 | **Restricted temporary tasks** | Test, build, or diagnostic tasks just generated in a conversation | A reviewable one-off `TaskIntent` | Structured results / minimal diagnostics limited by policy; no full interactive terminal is transferred. |
+| **Remote terminal** | Anything that needs a real terminal while away from the Mac | Typed by the user on the paired phone | The full terminal, unredacted, to the paired phone only. |
 
 A fixed tool is never rewritten because of an agent request; and a temporary task is never silently promoted to a fixed tool. Only after the user explicitly confirms on the Mac can a temporary task be saved as a new icon tool.
 
@@ -64,11 +70,11 @@ A fixed tool is never rewritten because of an agent request; and a temporary tas
 
 | Product layer | Purpose | Final form | Current priority |
 |---|---|---|---|
-| **A. Local trusted tool library** | Let users recognize, organize, launch, and recover their own CLI tools | Native macOS TermiPad | Highest; being finished continuously. |
-| **B. Restricted task workbench** | Give one-off test tasks a scope, a time limit, and the ability to stop | Local TaskIntent / Task Session on the Mac | The next core development line. |
-| **C. Agent collaboration** | Let local agents invoke fixed capabilities or propose temporary tasks | `stdio` TermiPad MCP | Implemented after B matures. |
-| **D. Native mobile management app** | Manage pairing, icons, tasks, allow windows, and revocation | Native iPhone app | The long-term mobile end state. |
-| **E. Compatibility and notification entries** | Install-free validation, opening shortcuts inside chat, status notifications | PWA, Telegram Mini App/Bot | Only reuse the core; they own no policy. |
+| **A. Local trusted tool library** | Let users recognize, organize, launch, and recover their own CLI tools | Native macOS TermiPad | Built; maintained. |
+| **B. Restricted task workbench** | Give one-off test tasks a scope, a time limit, and the ability to stop | Local TaskIntent / Task Session on the Mac | Built (T0, T1). |
+| **C. Agent collaboration** | Let local agents invoke fixed capabilities or propose temporary tasks | `stdio` TermiPad MCP | Built (T2). |
+| **D. Native mobile management app** | Manage pairing, icons, tasks, allow windows, and revocation | Native iPhone app | Built (M0–M4, M6). |
+| **E. Compatibility and notification entries** | Install-free validation, opening shortcuts inside chat, status notifications | PWA, Telegram Mini App/Bot | Not built; would only reuse the core. |
 | **F. Release and ecosystem** | Private beta, signing, notarization, future sync | Developer ID / Apple services | Depends on external accounts and real verification. |
 
 ## 5. Phase roadmap
@@ -125,7 +131,7 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 
 **External conditions.** Verification on a real iPhone/Mac, the network permission, and `Info.plist` declarations; long-term real-device install, TestFlight, or public distribution remain limited by Apple account/signing conditions.[1]
 
-**Explicit non-goals.** No PTY on the phone; no full terminal output shown on the phone; no free shell accepted; no inbound public port opened on the Mac.
+**Explicit non-goals.** No inbound public port opened on the Mac. (The original non-goals of no PTY, no terminal output, and no shell on the phone were withdrawn by M6.)
 
 ### Stage 5: M2 — remote secure session
 
@@ -135,7 +141,7 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 
 **Entry strategy.** The native iPhone app is the long-term primary entry. The PWA is for quick UI validation and install-free compatibility; the Telegram Mini App is an optional in-chat shortcut entry; the Bot only handles fixed notifications and deep links.
 
-**Security principles.** No public Mac address is exposed; the phone, PWA, or Telegram never hold commands, paths, variables, secrets, or full output; every device and session can be revoked.
+**Security principles.** No public Mac address is exposed; the PWA or Telegram never hold commands, paths, variables, secrets, or full output; every device and session can be revoked.
 
 **Transport technology decision (user decision of 2026-09-08).** The remote channel uses a **built-in tunnel** (following a pattern proven in the OpenClaw/SSH ecosystem): the service on the Mac binds only to the loopback address and reaches the phone through a Tailscale-style WireGuard tunnel (outbound connection, mutual device authentication, zero inbound ports on the router); nothing is uploaded to a third-party cloud relay and the Mac opens no public listener. The alternatives (public relay / self-built VPN) are not adopted. The same-network M1 direct connection (Bonjour + LAN) is kept as the near-field path; the tunnel is the remote path, and the two share the same pairing/encryption/revocation layer.
 
@@ -145,9 +151,17 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 
 **Goal.** Reduce the confirmation friction of restricted remote tasks when the user clearly needs it.
 
-**Scope.** Open a short remote allow window only for variable-free, individually authorized fixed tools or low-risk test tasks; the window expires automatically; requests are rejected immediately when the Mac is locked, asleep, the bridge stops, or the policy changes.
+**Scope.** Open a short remote allow window only for variable-free, individually authorized fixed tools or low-risk test tasks; the window expires automatically; requests are rejected immediately when the Mac is asleep, or locked (since M6, terminals and tool launches keep working while locked unless the user turns that off), the bridge stops, or the policy changes.
 
 **Acceptance.** The remote window lifecycle, automatic expiry, device revocation, recovery after losing contact, rate limiting, result minimization, and abnormal rejection are all tested on real devices.
+
+### M6 — remote terminal (implemented, real-device acceptance mostly done)
+
+**Goal.** See and operate a Mac terminal on the iPhone.
+
+**Scope.** Login shells and wall tools in terminal sessions run by TermiPad, shared live between Mac and phone, with resume after a dropped connection. Gated by pairing and today's remote window.
+
+**Acceptance.** The real-iPhone checklist in `docs/m6-remote-terminal.md` §7.
 
 ### Stage 7: release and ecosystem gates
 
@@ -170,13 +184,13 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 
 | Red line | Constraint across all phases |
 |---|---|
-| The Mac opens no public terminal | No terminal, HTTP MCP, or PTY listening on the public internet. |
-| No arbitrary remote shell | The phone, Telegram, PWA, and restricted MCP accept no arbitrary commands, paths, variables, or URLs. |
+| The Mac opens no public terminal | No terminal, HTTP MCP, or PTY listening on the public internet; Tailscale Funnel is forbidden. |
+| A shell only for the user's own paired phone | Only a paired iPhone can reach a terminal, and only while today's remote window, opened on the Mac with Touch ID or the password, is open. Telegram, PWA, and MCP accept no arbitrary commands, paths, variables, or URLs. |
 | Commands cannot be rewritten by AI | Fixed tool commands are managed only by the user on the Mac; an agent can at most propose a temporary task. |
-| Minimal data return | API keys, command bodies, working directories, environment variables, and full stdout/stderr are not sent to external entries. |
+| Minimal data return | API keys, command bodies, working directories, environment variables, and full stdout/stderr are not sent to external entries. The one exception is a terminal the user opened on the paired phone, which shows exactly what the terminal shows. |
 | Every permission is revocable | Devices, sessions, tools, projects, tasks, and remote windows can each be revoked independently. |
 | Local-first | Icons, the catalog, commands, backups, and diagnostics stay under local control; network features are optional and off by default. |
-| Not a replacement for professional remote terminals | A full remote PTY, arbitrary keyboard input, remote file browsing, and a permanent shell stay out of the product scope. |
+| No permanent remote access | The remote window ends at midnight at the latest and is never stored. Terminal content stays in memory. Remote file browsing stays out of the product scope. |
 
 ## 8. Dependencies and decision gates
 
@@ -186,15 +200,15 @@ cd ~/TermiPad && git pull --ff-only origin master && ./scripts/verify-macos.sh
 | G1 | The T0 task policy core is thoroughly tested locally and has no network implementation | Passed the consolidated verification `20260826-181107` on 2026-08-26. |
 | G2 | The T1 local temporary task UI passes real macOS verification | Passed the consolidated verification `20260826-183921` on 2026-08-26. |
 | G3 | T2 local MCP exposes only restricted tools and has passed protocol/policy tests | Passed the consolidated verification `20260826-212137` on 2026-08-26; the regression including OpenCode `2025-11-25` exact negotiation, auto-save feedback, and the stable UI smoke assertion passed again on 2026-08-27 `20260827-115315`; the isolated OpenCode read-only walkthrough was completed on this Mac and the service turned off. |
-| G4 | Native iPhone local pairing is tested successfully on two real devices | Testing in progress (2026-09-06: discovery / fingerprint comparison / pairing persisted, 3/7 passed, iPhone 14 Plus ↔ Mac on the same network); the remaining acceptance is completed after the session encryption and launch request channels are implemented. Free personal team signing is confirmed to work. |
-| G5 | The remote session has device revocation, session expiry, minimal result return, and an attack surface audit | Not started. |
+| G4 | Native iPhone local pairing is tested successfully on two real devices | 6 of 7 items passed by 2026-09-08 (iPhone 14 Plus); only re-signing after 7 days was not recorded. See `docs/m1-g4-verification-guide.md`. |
+| G5 | The remote session has device revocation, session expiry, minimal result return, and an attack surface audit | Revocation, expiry, and minimal results are implemented, and the tunnel passed on cellular on 2026-09-09. The terminal checks in `docs/m6-remote-terminal.md` §7 are open. |
 | G6 | Developer ID, notarization, and Gatekeeper cold start acceptance are complete | Blocked by external Apple conditions. |
 
 ## 9. Next development decision
 
-**T2 is complete; the next step should be driven by a product decision first, rather than widening permissions by default.** The candidate next batches are: first, write a configuration and usability guide for the verified T2 and exercise it with a real local MCP client; second, without connecting a remote network or real tokens, start the pairing and local task management design of the M0/M1 native iPhone companion. Neither path may introduce HTTP MCP, a public Mac port, an arbitrary shell, a PTY, full output, or a bypass of local review on the Mac.
+**Current (2026-12-18):** accept M6 on a real iPhone.
 
-G0, G1, G2, and G3 are all complete. The project now has a verified local foundation running from "icon system improvements" and the "local restricted task workbench" to "local restricted MCP collaboration"; the phone UI, Telegram, and network bridging remain separate later phases that must be introduced layer by layer, each completing verification on real devices or against external conditions.
+After that, the only remaining stage is 7 (signing, notarization, and distribution), which needs a paid Apple Developer account.
 
 ## References
 

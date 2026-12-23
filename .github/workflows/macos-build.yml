@@ -18,8 +18,8 @@ permissions:
 jobs:
   build:
     name: Build TermiPad on macOS
-    # TermiPad's minimum supported version is macOS 14; this stable image avoids the infrastructure flakiness of the macOS 15 pre-release runners.
-    runs-on: macos-14
+    # GitHub retired the macos-14 image ("configuration not supported"); follow the current stable image. The app still targets macOS 14+.
+    runs-on: macos-latest
     timeout-minutes: 20
 
     steps:
@@ -72,6 +72,7 @@ jobs:
             -scheme TermiPad \
             -destination "platform=macOS" \
             -derivedDataPath "$RUNNER_TEMP/TermiPadDerivedData" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             clean build 2>&1 | tee ci-logs/xcodebuild.log
 
       - name: Run macOS UI smoke test and capture interface evidence
@@ -87,6 +88,7 @@ jobs:
             -destination "platform=macOS" \
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath "$RESULT_BUNDLE" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
             test 2>&1 | tee ci-logs/xcode-ui-test.log
           TEST_STATUS=${PIPESTATUS[0]}
           set -e

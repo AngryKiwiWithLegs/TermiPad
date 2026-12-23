@@ -516,26 +516,126 @@ extension ToolWorkflowTests {
 
 
 extension ToolWorkflowTests {
-    func testUpdateCheckRequiresHTTPSAndComparesNumericVersionsOnly() throws {
-        // UpdateCheckService.isNewer(latest:current:) — 1.2.0 > 1.1.9 → true
+    func testUpdateCheckComparesVersions() {
         XCTAssertTrue(UpdateCheckService.isNewer(latest: "1.2.0", current: "1.1.9"))
-        // 1.2 and 1.2.0 are the same version (equal after normalizing) → false (not newer)
+        XCTAssertTrue(UpdateCheckService.isNewer(latest: "v1.10", current: "1.9"))
+        XCTAssertFalse(UpdateCheckService.isNewer(latest: "1.0", current: "1.0"))
+        XCTAssertFalse(UpdateCheckService.isNewer(latest: "v1.0", current: "1.0.0"))
         XCTAssertFalse(UpdateCheckService.isNewer(latest: "1.2", current: "1.2.0"))
-        // 1.0.0 < 2.0.0 → false
         XCTAssertFalse(UpdateCheckService.isNewer(latest: "1.0.0", current: "2.0.0"))
-        // "1.0-beta" splits into ["1", "0-beta"] → compactMap Int returns [1] (the non-numeric part fails).
-        // Takes the zero-padding path: pad([1]) = pad([1, 0, 0]) = same length — false.
-        // So 1.0-beta is treated as the same version as 1.0.0 (a pre-release marker, not newer).
         XCTAssertFalse(UpdateCheckService.isNewer(latest: "1.0-beta", current: "1.0.0"))
+        XCTAssertTrue(UpdateCheckService.isNewer(latest: "nightly", current: "1.0.0"))
     }
+
+    func testUpdateCheckReportsReleaseMissingReleaseAndRefusesForeignPages() async {
+        let key = UpdateCheckService.enabledDefaultsKey
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(previous, forKey: key) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubReleaseProtocol.self]
+        let session = URLSession(configuration: configuration)
+        func check(_ status: Int, _ body: String) async -> UpdateCheckService.CheckResult {
+            StubReleaseProtocol.reply = (status, body)
+            return await UpdateCheckService.check(session: session, currentVersion: "1.0")
+        }
+        let page = "https://github.com/AngryKiwiWithLegs/TermiPad/releases/tag/v1.1"
+
+        UserDefaults.standard.set(false, forKey: key)
+        var result = await check(200, "{}")
+        XCTAssertEqual(result, .disabled)
+
+        UserDefaults.standard.set(true, forKey: key)
+        result = await check(200, #"{"tag_name":"v1.1","html_url":"\#(page)"}"#)
+        XCTAssertEqual(result, .updateAvailable(latest: "1.1", releasePage: URL(string: page)!))
+        result = await check(200, #"{"tag_name":"v1.0","html_url":"\#(page)"}"#)
+        XCTAssertEqual(result, .upToDate(latest: "1.0"))
+        result = await check(404, "{}")
+        XCTAssertEqual(result, .noRelease)
+        result = await check(500, "{}")
+        XCTAssertEqual(result, .checkFailed)
+        result = await check(200, #"{"tag_name":"v9","html_url":"https://example.com/x"}"#)
+        XCTAssertEqual(result, .checkFailed)
+    }
+
+    func testRestoreSummaryNamesEveryCount() {
+        let summary = BackupRestoreSummary(addedTools: 1, updatedTools: 2, addedCandidates: 3, updatedCandidates: 4)
+        XCTAssertEqual(summary.message(.english), "1 tools added, 2 tools updated; 3 candidates added, 4 candidates updated.")
+        XCTAssertEqual(summary.message(.simplifiedChinese), "新增 1 个工具，更新 2 个工具；新增 3 个候选，更新 4 个候选。")
+    }
+
+    func testRestoreKeepsToolsWithoutAPathApart() throws {
+        let container = try TermiPadDataStore.makeContainer(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let local = TerminalTool(name: "local", executablePath: "", commandTemplate: "local")
+        context.insert(local)
+        let backup = TermiPadBackup.make(
+            tools: ["one", "two"].map { TerminalTool(name: $0, executablePath: "", commandTemplate: $0) },
+            candidates: [], includeSavedVariableValues: false)
+
+        let summary = BackupService.restore(
+            backup, existingTools: [local], existingCandidates: [], modelContext: context)
+
+        XCTAssertEqual(summary.addedTools, 2)
+        XCTAssertEqual(summary.updatedTools, 0)
+        XCTAssertEqual(try Set(context.fetch(FetchDescriptor<TerminalTool>()).map(\.name)), ["local", "one", "two"])
+    }
+
+    func testCancellingToolEditRestoresEveryEditedField() {
+        let tool = TerminalTool(name: "demo", executablePath: "/a", commandTemplate: "demo")
+        let original = ToolEditSnapshot(tool)
+        tool.commandTemplate = "rm"
+        tool.executablePath = "/b"
+        tool.category = .media
+        tool.isHidden = true
+        tool.toolDescription = "x"
+        tool.iconStyleIdentifier = "y"
+        tool.iconSymbol = "z"
+        tool.mobileDisplayName = "phone"
+        tool.mobileDescription = "d"
+        tool.showInMobileEntry = true
+        tool.allowMobileLaunchRequest = true
+        tool.mobileLocalConfirmPolicy = .perSession
+        original.restore(to: tool)
+        XCTAssertEqual(ToolEditSnapshot(tool), original)
+    }
+
+    func testDeletedToolCanBeDiscoveredAgain() throws {
+        let container = try TermiPadDataStore.makeContainer(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let accepted = CandidateTool(name: "demo", executablePath: "/opt/demo", category: .other, status: .accepted)
+        let ignored = CandidateTool(name: "other", executablePath: "/opt/other", category: .other, status: .ignored)
+        context.insert(accepted)
+        context.insert(ignored)
+        let tool = accepted.makeToolForAcceptance()
+        context.insert(tool)
+
+        tool.forgetAcceptedCandidate(in: context)
+        context.delete(tool)
+        try context.save()
+
+        XCTAssertEqual(try context.fetch(FetchDescriptor<CandidateTool>()).map(\.name), ["other"])
+    }
+}
+
+private final class StubReleaseProtocol: URLProtocol {
+    nonisolated(unsafe) static var reply = (200, "")
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let response = HTTPURLResponse(url: request.url!, statusCode: Self.reply.0, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(Self.reply.1.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }
 
 
 extension ToolWorkflowTests {
     func testLocalizedFormatSupportsStringAndIntegerPlaceholders() {
         XCTAssertEqual(
-            AppCopy.format("updateAvailable", "1.2.3", language: .english),
-            "Version 1.2.3 is available. Review the release notes and decide whether to obtain it."
+            AppCopy.format("updateCheckUpToDate", "1.2.3", language: .english),
+            "Up to date (v1.2.3)"
         )
         XCTAssertEqual(
             AppCopy.format("foundCandidates", 3, language: .simplifiedChinese),
@@ -566,6 +666,9 @@ extension ToolWorkflowTests {
         let filename = try store.storeImage(from: sourceURL)
         let storedURL = try XCTUnwrap(store.url(for: filename))
         XCTAssertTrue(FileManager.default.fileExists(atPath: storedURL.path))
+        let stored = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: storedURL)))
+        let nearCorner = try XCTUnwrap(stored.colorAt(x: stored.pixelsWide / 20, y: stored.pixelsHigh / 20))
+        XCTAssertEqual(nearCorner.alphaComponent, 1, accuracy: 0.01, "A small image fills the icon.")
         XCTAssertNotNil(store.image(named: filename))
         XCTAssertNil(store.url(for: "../outside.png"))
         XCTAssertNil(store.url(for: "not-an-image.txt"))

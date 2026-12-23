@@ -36,7 +36,7 @@ final class RemoteAllowWindowTests: XCTestCase {
     func testAllowsSkipConfirmationOnlyWhenOpenSameDay() {
         let window = RemoteAllowWindow()
         XCTAssertFalse(window.allowsSkipConfirmation(), "No confirmation-free actions without an open window")
-        window.open(authenticated: true)
+        window.open(authenticated: true, staysOpenWhileLocked: false)
         XCTAssertTrue(window.allowsSkipConfirmation())
         window.invalidateOnLock()
         XCTAssertFalse(window.allowsSkipConfirmation(), "No confirmation-free actions after the lock screen invalidates the window")
@@ -44,7 +44,7 @@ final class RemoteAllowWindowTests: XCTestCase {
 
     func testInvalidateOnLockClosesWindow() {
         let window = RemoteAllowWindow()
-        window.open(authenticated: true)
+        window.open(authenticated: true, staysOpenWhileLocked: false)
         XCTAssertTrue(window.isOpen)
         window.invalidateOnLock()
         XCTAssertFalse(window.isOpen, "Locking the screen must close the window")

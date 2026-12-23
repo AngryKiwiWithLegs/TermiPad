@@ -1,6 +1,8 @@
 # TermiPad phone app: assessment as a formal product capability and achievable scope
 
-**Status:** Product roadmap decision draft; connecting a real Bot token, an HTTPS session service, or remote execution on the Mac is not yet authorized.
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
+**Status:** Historical decision. The native iPhone app it argues for has been built; the PWA and Telegram routes have not. See `docs/README.md` for what is current.
 
 ## 1. The real scenario to solve
 

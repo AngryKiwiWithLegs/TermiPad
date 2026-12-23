@@ -2,30 +2,30 @@
 
 **Source:** Aligned with row 1 of `docs/t0-development-preparation-checklist.md` §4 "materials and evidence that must be maintained during development": "TaskIntent data dictionary — prevents the semantics of project, command, risk, time limit, and result fields from drifting across entry points".
 
-**Status:** Takeover commit 1.1 (2026-08-29, zcode) — this is the **first time** the one taking over **made** the §4.1 material **explicit**. Every later field addition or semantic change at a T0/T1/T2 entry point must update this document in step.
+**Status:** Current. Every later field addition or semantic change must update this document in step.
 
-**Scope:** 5 SwiftData entities (`Sources/TaskIntent.swift` and `Sources/TerminalTool.swift`), covering the three entry points T0 workbench / T1 executor / T2 MCP.
+**Scope:** 5 SwiftData entities (`Sources/TaskIntent.swift` and `Sources/TerminalTool.swift`), covering the entry points T0 workbench, T1 executor, T2 MCP, and the paired phone.
 
 ## 1. Entity list
 
-| Entity | File:lines | Purpose |
+| Entity | File | Purpose |
 |---|---|---|
-| `TaskProjectScope` | `Sources/TaskIntent.swift:68-90` | The project root the user selected on the Mac; a task is a sub-action of that directory |
-| `TaskReviewWindow` | `Sources/TaskIntent.swift:93-124` | A short local review window the user opens deliberately (15 minutes by default) |
-| `TaskIntent` | `Sources/TaskIntent.swift:127-199` | A one-off task proposal, bound to scope + kind + risk + nonce + lifecycle |
-| `TerminalTool` | `Sources/TerminalTool.swift:418-501` | A fixed tool record (not on the T0 proposal path, but referenced by T2 MCP) |
-| `CandidateTool` | `Sources/TerminalTool.swift:518-572` | A candidate tool from the scanning stage (not on the T0/T1/T2 paths) |
+| `TaskProjectScope` | `Sources/TaskIntent.swift` | The project root the user selected on the Mac; a task is a sub-action of that directory |
+| `TaskReviewWindow` | `Sources/TaskIntent.swift` | A short local review window the user opens deliberately (15 minutes by default) |
+| `TaskIntent` | `Sources/TaskIntent.swift` | A one-off task proposal, bound to scope + kind + risk + nonce + lifecycle |
+| `TerminalTool` | `Sources/TerminalTool.swift` | A fixed tool record (not on the T0 proposal path, but referenced by T2 MCP) |
+| `CandidateTool` | `Sources/TerminalTool.swift` | A candidate tool from the scanning stage (not on the T0/T1/T2 paths) |
 
 ## 2. Enums and boundary values
 
 | Enum | Location | Values | Purpose |
 |---|---|---|---|
-| `TaskKind` | `Sources/TaskIntent.swift:5-11` | `swiftPackageTests` / `macOSVerification` / `xcodegenGeneration` | Fixed task catalog categories — every MCP proposal must be ∈ this set |
-| `TaskRiskLevel` | `Sources/TaskIntent.swift:13-23` | `low` / `standard` | `.permits(_:)` decides whether a review window allows this risk |
-| `TaskIntentState` | `Sources/TaskIntent.swift:25-32` | `pendingReview` / `approved` / `rejected` / `expired` / `revoked` / `cancelled` | The proposal's policy state machine |
-| `TaskExecutionState` | `Sources/TaskIntent.swift:35-44` | `notStarted` / `running` / `succeeded` / `failed` / `timedOut` / `stopped` / `startRejected` / `startFailed` | The minimal result states returned by the executor |
-| `TaskRejectionReason` | `Sources/TaskIntent.swift:55-65` | `unknownTaskKind` / `projectScopeUnavailable` / `localReviewRequired` / `reviewWindowExpired` / `riskNotPermitted` / `nonceReplayed` / `taskExpired` / `taskNotPending` / `taskCancelled` | 9 rejection paths — see the unit tests in §3 |
-| `TaskExecutionRejectionReason` | `Sources/TaskIntent.swift:46-53` | `intentNotApproved` / `intentExpired` / `taskAlreadyStarted` / `projectScopeUnavailable` / `taskDefinitionUnavailable` / `taskPreflightFailed` | 6 reasons a "start" is rejected |
+| `TaskKind` | `Sources/TaskIntent.swift` | `swiftPackageTests` / `swiftBuild` / `swiftPackageCheck` / `macOSVerification` / `xcodegenGeneration` / `interactionDemo` | Fixed task catalog categories — every MCP proposal must be ∈ this set |
+| `TaskRiskLevel` | `Sources/TaskIntent.swift` | `low` / `standard` | `.permits(_:)` decides whether a review window allows this risk |
+| `TaskIntentState` | `Sources/TaskIntent.swift` | `pendingReview` / `approved` / `rejected` / `expired` / `revoked` / `cancelled` | The proposal's policy state machine |
+| `TaskExecutionState` | `Sources/TaskIntent.swift` | `notStarted` / `running` / `succeeded` / `failed` / `timedOut` / `stopped` / `startRejected` / `startFailed` | The minimal result states returned by the executor |
+| `TaskRejectionReason` | `Sources/TaskIntent.swift` | `unknownTaskKind` / `projectScopeUnavailable` / `localReviewRequired` / `reviewWindowExpired` / `riskNotPermitted` / `nonceReplayed` / `taskExpired` / `taskNotPending` / `taskCancelled` | 9 rejection paths — see the unit tests in §3 |
+| `TaskExecutionRejectionReason` | `Sources/TaskIntent.swift` | `intentNotApproved` / `intentExpired` / `taskAlreadyStarted` / `projectScopeUnavailable` / `taskDefinitionUnavailable` / `taskPreflightFailed` | 6 reasons a "start" is rejected |
 
 ## 3. TaskProjectScope field table
 
@@ -38,7 +38,7 @@
 | `createdAt` | `Date` | `Date()` | T0/T2 sorting | ❌ | ❌ |
 | `revokedAt` | `Date?` | `nil` | All of T0/T1/T2 | ❌ | ❌ |
 
-**Red lines:** the `rootPath` path **never** enters the JSON backup, the `iconURLString` path **never** enters diagnostics, and the scope display name is truncated to 80 characters in the T2 MCP response (see `Sources/TaskMCPBridge.swift:127-128`).
+**Red lines:** the `rootPath` path **never** enters the JSON backup, the `iconURLString` path **never** enters diagnostics, and the scope display name is truncated to 80 characters in the T2 MCP response (see `Sources/TaskMCPBridge.swift`).
 
 ## 4. TaskReviewWindow field table
 
@@ -51,7 +51,7 @@
 | `expiresAt` | `Date` | Required | T0 `isActive(at:)` | ❌ | ❌ |
 | `revokedAt` | `Date?` | `nil` | T0 policy check | ❌ | ❌ |
 
-**Red line:** the window lifetime is hard-coded by `localReviewWindowLifetime: TimeInterval = 15 * 60` at `Sources/TaskIntentPolicy.swift:11`; any window longer than 15 minutes must define a separate `localReviewWindowLifetime` constant in code and update this table in step.
+**Red line:** the window lifetime is hard-coded by `localReviewWindowLifetime: TimeInterval = 15 * 60` at `Sources/TaskIntentPolicy.swift`; any window longer than 15 minutes must define a separate `localReviewWindowLifetime` constant in code and update this table in step.
 
 ## 5. TaskIntent field table
 
@@ -75,9 +75,9 @@
 | `executionRejectionReasonRawValue` | `String?` | `nil` | Written by T1, read by T2 | ❌ | ❌ |
 
 **Red lines:**
-- `kindRawValue` **must** be ∈ `TaskKind.allCases`, otherwise `Sources/TaskIntentPolicy.swift:40-42` returns `.rejected(.unknownTaskKind)`.
-- The uniqueness of `nonce` is guaranteed by `Sources/TaskIntentPolicy.swift:49-54` (`existingIntents.contains`).
-- The T2 MCP response returns only the `state` / `executionState` / `exitCode` / `executionReason` fields — it does **not** return commands, paths, variables, or the scope path. `Sources/TaskMCPBridge.swift:201-211` is the only place that returns `LocalMCPTaskState`.
+- `kindRawValue` **must** be ∈ `TaskKind.allCases`, otherwise `Sources/TaskIntentPolicy.swift` returns `.rejected(.unknownTaskKind)`.
+- The uniqueness of `nonce` is guaranteed by `Sources/TaskIntentPolicy.swift` (`existingIntents.contains`).
+- The T2 MCP response returns only the `state` / `executionState` / `exitCode` / `executionReason` fields — it does **not** return commands, paths, variables, or the scope path. `Sources/TaskMCPBridge.swift` is the only place that returns `LocalMCPTaskState`.
 
 ## 6. TerminalTool field table (the part related to T0/T1/T2)
 
@@ -105,6 +105,10 @@
 | `variableValuesJSON` | `String?` | `nil` | Not read by T0/T1 | ❌ (locally sensitive; the user opts in at export) | ❌ |
 | `lastLaunchedAt` | `Date?` | `nil` | Not read by T1 | ✅ | ❌ |
 | `createdAt` | `Date` | `Date()` | Not read by T0/T1/T2 | ✅ | ❌ |
+| `mobileDisplayName` / `mobileDescription` | `String?` / `String` | `nil` / `""` | Sent to the paired phone | ❌ | ❌ |
+| `showInMobileEntry` / `allowMobileLaunchRequest` | `Bool` | `false` | Decide whether the phone sees and may launch the tool | ❌ | ❌ |
+| `mobileLocalConfirmPolicy` | enum | every time | How often the Mac confirms a phone launch | ❌ | ❌ |
+| `revokeMobilePermissionAt` | `Date?` | `nil` | When the phone permission was revoked | ❌ | ❌ |
 
 ## 7. CandidateTool field table (not read by T0/T1/T2, for the record only)
 
@@ -126,8 +130,8 @@
 
 1. The 5 fields written at the **T0 entry point** (`Sources/TaskPolicyWorkbenchView.swift`) (`projectScopeID` / `kindRawValue` / `riskRawValue` / `stateRawValue` / `nonce` / `proposedAt` / `expiresAt`) must be **semantically consistent with** the matching fields read by T2 MCP.
 2. The 4 execution fields written at the **T1 entry point** (`Sources/TaskExecutionService.swift`) (`executionStateRawValue` / `executionStartedAt` / `executionFinishedAt` / `executionExitCode`) must **correspond one-to-one with** the `executionState` / `exitCode` read by T2 MCP.
-3. For the **JSON backup** (`Sources/BackupService.swift:159-171`), the two parameters of `TermiPadBackup.make(tools:candidates:...)` are **by type `tools: [TerminalTool]` and `candidates: [CandidateTool]`** — `TaskProjectScope` / `TaskReviewWindow` / `TaskIntent` **cannot, by type, get in**. This is the type-system-level guarantee of the §4.5 migration and backup decision.
-4. The **T2 MCP response** (`Sources/TaskMCPBridge.swift:201-211`) builds only the 8-field `LocalMCPTaskState` — with no commands/paths/variables/process output.
+3. For the **JSON backup** (`Sources/BackupService.swift`), the two parameters of `TermiPadBackup.make(tools:candidates:...)` are **by type `tools: [TerminalTool]` and `candidates: [CandidateTool]`** — `TaskProjectScope` / `TaskReviewWindow` / `TaskIntent` **cannot, by type, get in**. This is the type-system-level guarantee of the §4.5 migration and backup decision.
+4. The **T2 MCP response** (`Sources/TaskMCPBridge.swift`) builds only the 8-field `LocalMCPTaskState` — with no commands/paths/variables/process output.
 
 ## 9. Reference diagram
 
@@ -140,7 +144,7 @@ TaskReviewWindow
     ↑ scope.id == TaskIntent.projectScopeID
     │
 TaskIntent
-    ↑ TaskKind (3 fixed) → FixedTaskCatalog (executable + args + preflight)
+    ↑ TaskKind (6 fixed) → FixedTaskCatalog (executable + args + preflight)
     │ TaskRiskLevel (.low / .standard)
     │ TaskIntentState (6 states) + TaskRejectionReason (9 reasons)
     │ TaskExecutionState (8 states) + TaskExecutionRejectionReason (6 reasons)
@@ -153,6 +157,6 @@ TaskIntent
 ## 10. Maintenance rules
 
 - **Any new SwiftData entity or field**: must update §3-§7 of this file + the invariants in §8.
-- **Any change to the signature of `TermiPadBackup.make` at `Sources/BackupService.swift:159-171`**: must keep invariant 3 of §8.
-- **Any change to the construction of `LocalMCPTaskState` at `Sources/TaskMCPBridge.swift:201-211`**: must keep invariant 4 of §8.
+- **Any change to the signature of `TermiPadBackup.make` at `Sources/BackupService.swift`**: must keep invariant 3 of §8.
+- **Any change to the construction of `LocalMCPTaskState` at `Sources/TaskMCPBridge.swift`**: must keep invariant 4 of §8.
 - **Commits of this file must stay in step with the code** — code changed without this file changing = an incomplete commit.

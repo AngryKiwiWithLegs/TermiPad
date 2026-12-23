@@ -1,8 +1,10 @@
 # TermiPad M0 / M1 mobile entry design
 
+> **Superseded in part (2026-12-18):** this is a historical design. Where it rules out a PTY, terminal output, or a shell on the phone, or describes locking the Mac, see `docs/m6-remote-terminal.md` for what the code does now.
+
 **Source:** Aligned with `docs/product-roadmap.md` §5 stage 4 "M0/M1 — native iPhone app product and same-network pairing" + row 1 of `docs/t0-development-preparation-checklist.md` §6, "native iPhone same-network pairing: a real iPhone, a real Mac, a LAN, the system local network permission".
 
-**Status:** Stage 2 takeover commit 2.1 (2026-08-29, zcode). **Design document only** — no code changes and no runtime code modified.
+**Status:** M0 and M1 are implemented and were accepted on a real iPhone except for the 7-day re-signing check (`docs/m1-g4-verification-guide.md`). This is the original design from 2026-08-29. See `docs/README.md` for what is current.
 
 **2026-09-06 update (zcode):** The user confirmed using a free Apple ID (personal team) to support M1 real-device development verification — the "development verification" premise of G4 is unlocked; "long-term install / TestFlight / external distribution" still needs a paid membership (see §3.1, §6). The M1 implementation branch `feature/m1-local-network-pairing` started the same day. §3.4 revised: the Mac's paired device records are now stored only in the Keychain (the original SwiftData plan is dropped); see that section for the reasons.
 

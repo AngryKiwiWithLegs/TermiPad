@@ -11,6 +11,9 @@ import SwiftData
 
 @MainActor
 final class MobilePairingService: ObservableObject {
+    /// One per app: the phone must stay connected after the user leaves the Settings page.
+    static let shared = MobilePairingService()
+
     /// Fixed M1 listening port. A fixed port lets the TXT carry the full address before the listener starts,
     /// so the phone can connect directly, bypassing Bonjour service resolution (iOS 26 gets stuck in preparing when resolving .service endpoints).
     nonisolated static let listenerPort: UInt16 = MobilePairingCrypto.listenerPort
@@ -123,7 +126,8 @@ final class MobilePairingService: ObservableObject {
 
     enum ServiceState: Equatable {
         case off
-        case listening(pairingCode: String, fingerprint: String)
+        /// pairingCode nil = paired phones still connect, but no new phone can pair.
+        case listening(pairingCode: String?, fingerprint: String)
         case failed(String)
     }
 
@@ -135,15 +139,18 @@ final class MobilePairingService: ObservableObject {
     }
 
     private var listener: NWListener?
+    /// The code a new phone must present; nil once the user stops accepting new phones. Read by the handshake on
+    /// the listener queue.
+    private let pairingCodeGate = PairingCodeGate()
     private let listenerQueue = DispatchQueue(label: "com.termipad.mobile-pairing", qos: .userInitiated)
     private let store: MobileSecureKeyValueStore
     /// Shared store for the M2a tunnel's resume-only entry point (static — the tunnel handshake has no instance context;
     /// it uses the same Keychain backend as the instance store and reads/writes the same set of device records).
-    nonisolated private static let tunnelResumeStore: MobileSecureKeyValueStore = KeychainMobileSecureStore()
+    nonisolated static let tunnelResumeStore: MobileSecureKeyValueStore = KeychainMobileSecureStore()
 
     init(store: MobileSecureKeyValueStore = KeychainMobileSecureStore()) {
         self.store = store
-        // The first Keychain read must leave the main thread: PreferencesView's @StateObject initializer
+        // The first Keychain read must leave the main thread: this initializer
         // runs on the main-thread body chain, and Task { @MainActor } merely moves the call onto the main thread's
         // concurrency queue — SecItemCopyMatching would still run on the MainActor (2026-09-09,
         // confirmed by two rounds of spindump: all 422 samples were stuck in MainActor→SecItem; the first access has to go through
@@ -160,8 +167,8 @@ final class MobilePairingService: ObservableObject {
 
     /// Inject the SwiftData context (MainActor domain) — the read-only data source for listTools responses.
     /// Static handler functions cannot reach instance state, so it is shared through a class-level static member.
-    func configure(modelContext: ModelContext) {
-        Self.sharedModelContext = modelContext
+    static func configure(modelContext: ModelContext) {
+        sharedModelContext = modelContext
     }
 
     @MainActor private static var sharedModelContext: ModelContext?
@@ -177,7 +184,27 @@ final class MobilePairingService: ObservableObject {
     /// allowLocalEndpointReuse only resolves TIME_WAIT; it cannot resolve "the old object has not finished closing".
     /// Fix: on a bind failure wait and retry automatically (3 times × 1 second) instead of reporting an error right away.
     func startPairing() {
+        startListening(acceptingNewPhones: true)
+    }
+
+    /// Remembered across restarts: local network pairing was turned on and not turned off with Disconnect All Phones.
+    nonisolated static let enabledDefaultsKey = "TermiPad.localPairingEnabled"
+
+    /// At launch: if pairing was on when TermiPad last quit, listen again for phones already paired. No pairing code is
+    /// shown, so no new phone can pair until the user chooses Accept New Phones.
+    func restoreIfNeeded(defaults: UserDefaults = .standard) {
+        guard defaults.bool(forKey: Self.enabledDefaultsKey), listener == nil, case .off = state else { return }
+        Self.diagMac("Restoring local network connections for paired phones")
+        startListening(acceptingNewPhones: false, defaults: defaults)
+    }
+
+    /// Whether the listener being started shows a pairing code.
+    private var startsAcceptingNewPhones = true
+
+    private func startListening(acceptingNewPhones: Bool, defaults: UserDefaults = .standard) {
         guard listener == nil else { return }
+        defaults.set(true, forKey: Self.enabledDefaultsKey)
+        startsAcceptingNewPhones = acceptingNewPhones
         isPairingEnabledIntent = true
         do {
             let identity = try PairedDeviceStore.MobilePairingIdentityStore.loadOrCreate(store: store)
@@ -211,9 +238,11 @@ final class MobilePairingService: ObservableObject {
     private func attemptStartPairingImmediate(identity: MobilePairingIdentity, attempt: Int) {
         let fingerprint = MobilePairingCrypto.fingerprint(forPublicKeyData: try! identity.publicKeyData())
         let pairingCode = MobilePairingCrypto.generatePairingCode()
+        let shownCode: String? = startsAcceptingNewPhones ? pairingCode : nil
+        pairingCodeGate.set(shownCode)
         // Wi-Fi pinned + fixed port + TXT carrying the LAN address: the phone gets IP:port directly while browsing
         // and connects via hostPort, bypassing iOS 26's stuck preparing when resolving .service endpoints.
-        let parameters = NWParameters.tcp
+        let parameters = Self.lowLatencyTCP()
         parameters.requiredInterfaceType = .wifi
         // On stop → quick restart of pairing the old socket is still in TIME_WAIT / closing asynchronously, and the fixed port
         // would report "address already in use" (the UI shows a string of red errors). Allow local endpoint reuse;
@@ -283,7 +312,7 @@ final class MobilePairingService: ObservableObject {
                     }
                     Self.diagMac("Failed to start pairing: still unavailable after 3 asynchronous retries \(error.localizedDescription)")
                     self.stopPairingInternal()
-                    self.state = .failed("The port is in use. Wait 10 seconds and then click “Enable Local Network Pairing” again. \(error.localizedDescription)")
+                    self.state = .failed(AppCopy.format("pairingPortInUse", error.localizedDescription, language: .current))
                 }
             }
         }
@@ -293,14 +322,14 @@ final class MobilePairingService: ObservableObject {
                 on: connection,
                 queue: self.listenerQueue,
                 identity: identity,
-                pairingCode: pairingCode,
+                pairingCode: self.pairingCodeGate,
                 store: self.store) { result in
                     Task { @MainActor in self.finishPairing(result) }
                 }
         }
         listener.start(queue: listenerQueue)
         self.listener = listener
-        state = .listening(pairingCode: pairingCode, fingerprint: fingerprint)
+        state = .listening(pairingCode: shownCode, fingerprint: fingerprint)
     }
 
     /// Retry path only: discard the failed listener but do **not** touch the intent flag / state machine —
@@ -315,10 +344,28 @@ final class MobilePairingService: ObservableObject {
     /// continues only while the intent still holds.
     private var isPairingEnabledIntent = false
 
+    /// Disconnects every phone on the local network and closes today's remote window (the former "Stop Pairing").
     func stopPairing() {
+        UserDefaults.standard.set(false, forKey: Self.enabledDefaultsKey)
         isPairingEnabledIntent = false
         stopPairingInternal()
         state = .off
+    }
+
+    /// Paired phones keep connecting; a phone that is not paired yet is refused until `acceptNewPhones`.
+    func stopAcceptingNewPhones() {
+        guard case .listening(_, let fingerprint) = state else { return }
+        pairingCodeGate.set(nil)
+        state = .listening(pairingCode: nil, fingerprint: fingerprint)
+        Self.diagMac("No longer accepting new phones")
+    }
+
+    /// Accepts new phones again, with a new pairing code.
+    func acceptNewPhones() {
+        guard case .listening(_, let fingerprint) = state else { return startPairing() }
+        let pairingCode = MobilePairingCrypto.generatePairingCode()
+        pairingCodeGate.set(pairingCode)
+        state = .listening(pairingCode: pairingCode, fingerprint: fingerprint)
     }
 
     /// Keychain reads always go through a background thread + main-thread backfill (same discipline as init —
@@ -334,8 +381,9 @@ final class MobilePairingService: ObservableObject {
     }
 
     /// Red line "every permission is revocable": a revocation is written to the Keychain immediately and the list is refreshed.
-    /// Revocation does not affect already-established old connections — in this commit the connection is dropped once pairing completes, so no long-lived connection can remain.
+    /// M6: an attached terminal is a long-lived connection, so it is cut here as well.
     func revoke(id: UUID) {
+        RemoteTerminalViewer.disconnectAll(deviceID: id, reason: "This phone's pairing was revoked on the Mac.")
         try? PairedDeviceStore.revoke(id: id, store: store)
         refreshPairedDevicesOffMain()
     }
@@ -343,6 +391,7 @@ final class MobilePairingService: ObservableObject {
     private func stopPairingInternal() {
         listener?.cancel()
         listener = nil
+        pairingCodeGate.set(nil)
         // Turning the listener off clears the session allowlist — the lifetime of the confirmation-free cache never exceeds the period the listener is on.
         MobileLaunchSession.shared.invalidateAll()
         // M3: linked to pairing off/revocation — the remote window is invalidated immediately (design §3.2 revocation linkage).
@@ -380,7 +429,7 @@ final class MobilePairingService: ObservableObject {
         on connection: NWConnection,
         queue: DispatchQueue,
         identity: MobilePairingIdentity,
-        pairingCode: String,
+        pairingCode: PairingCodeGate,
         store: MobileSecureKeyValueStore,
         completion: @escaping @Sendable (Result<PairedDeviceRecord, Error>) -> Void
     ) {
@@ -414,16 +463,17 @@ final class MobilePairingService: ObservableObject {
     /// stay on the same network (comparing fingerprints by eye is a design premise) — any PhoneHello appearing on the tunnel is disconnected.
     nonisolated static func beginResumeOnlyHandshake(
         on connection: NWConnection,
-        queue: DispatchQueue
+        queue: DispatchQueue,
+        store: MobileSecureKeyValueStore = tunnelResumeStore
     ) {
         do {
-            let identity = try PairedDeviceStore.MobilePairingIdentityStore.loadOrCreate(store: tunnelResumeStore)
+            let identity = try PairedDeviceStore.MobilePairingIdentityStore.loadOrCreate(store: store)
             connection.stateUpdateHandler = { newState in
                 guard case .ready = newState else {
                     if case .failed = newState { connection.cancel() }
                     return
                 }
-                runResumeOnlyHandshake(on: connection, identity: identity, store: tunnelResumeStore)
+                runResumeOnlyHandshake(on: connection, identity: identity, store: store)
             }
             connection.start(queue: queue)
         } catch {
@@ -457,7 +507,7 @@ final class MobilePairingService: ObservableObject {
     nonisolated private static func runHandshake(
         on connection: NWConnection,
         identity: MobilePairingIdentity,
-        expectedPairingCode: String,
+        expectedPairingCode: PairingCodeGate,
         store: MobileSecureKeyValueStore,
         complete: @escaping (Result<PairedDeviceRecord, Error>) -> Void
     ) {
@@ -497,14 +547,19 @@ final class MobilePairingService: ObservableObject {
         _ hello: MobilePairingHandshake.PhoneHello,
         connection: NWConnection,
         identity: MobilePairingIdentity,
-        expectedPairingCode: String,
+        expectedPairingCode: PairingCodeGate,
         macNonce: Data,
         store: MobileSecureKeyValueStore,
         complete: @escaping (Result<PairedDeviceRecord, Error>) -> Void
     ) {
         do {
             // The Mac must check that the pairing code matches the one on screen — this is the key defense against "a same-network host pairing silently".
-            guard hello.pairingCode == expectedPairingCode else {
+            guard expectedPairingCode.current != nil else {
+                diagMac("Pairing rejected: new phones are not accepted right now")
+                complete(.failure(MobilePairingError.invalidPairingCode))
+                return
+            }
+            guard expectedPairingCode.accepts(hello.pairingCode) else {
                 diagMac("Pairing rejected: pairing code does not match the one on screen (length \(hello.pairingCode.utf8.count))")
                 complete(.failure(MobilePairingError.invalidPairingCode))
                 return
@@ -602,7 +657,8 @@ final class MobilePairingService: ObservableObject {
                     connection.cancel()
                     return
                 }
-                handleSealedRequest(requestData, connection: connection, sessionKeyData: sessionKeyData)
+                handleSealedRequest(
+                    requestData, connection: connection, sessionKeyData: sessionKeyData, deviceID: deviceID)
             }
         } catch {
             connection.cancel()
@@ -614,7 +670,8 @@ final class MobilePairingService: ObservableObject {
     nonisolated private static func handleSealedRequest(
         _ data: Data,
         connection: NWConnection,
-        sessionKeyData: Data
+        sessionKeyData: Data,
+        deviceID: UUID
     ) {
         let key = SymmetricKey(data: sessionKeyData)
         guard let request = try? MobilePairingEnvelope.openRequest(data, using: key) else {
@@ -627,7 +684,7 @@ final class MobilePairingService: ObservableObject {
         // (submissions + launches combined). Over the limit, fixed copy is returned (prevents automated abuse; an attacker with a lost phone
         // cannot probe at high frequency). Read-only operations and heartbeats are not limited.
         switch request.operation {
-        case .requestLaunch, .requestTaskProposal, .cancelTask:
+        case .requestLaunch, .requestTaskProposal, .cancelTask, .openTerminal:
             guard rateLimiter.allow() else {
                 diagMac("Rate limit: more than 10 write operations per minute")
                 Task { @MainActor in
@@ -662,7 +719,7 @@ final class MobilePairingService: ObservableObject {
                     return
                 }
                 await Self.handleLaunchRequest(
-                    toolID: toolID, requestID: request.requestID, connection: connection, sessionKey: key)
+                    toolID: toolID, request: request, connection: connection, sessionKey: key)
             }
         case .listScopes:
             Task { @MainActor in
@@ -691,7 +748,7 @@ final class MobilePairingService: ObservableObject {
                         ?? ModelContext(try! ModelContainer(for: TaskIntent.self, TaskProjectScope.self, TaskReviewWindow.self)),
                     confirm: { taskTitle in
                         await MobileLaunchPromptCenter.shared.requestConfirmation(
-                            toolName: taskTitle, deviceName: "Paired device")
+                            toolName: taskTitle, deviceName: AppCopy.text("pairedDevice", language: .current))
                     })
                 DiagnosticsStore.shared.record(.mcpTaskProposed)
                 Self.sendSealed(response, on: connection, using: key)
@@ -786,10 +843,82 @@ final class MobilePairingService: ObservableObject {
                     MobileStreamResponse(status: .accepted, reason: nil, resumeOffset: nil),
                     on: connection, using: key)
             }
+        case .listTerminals, .openTerminal, .attachTerminal, .closeTerminal:
+            Task { @MainActor in
+                handleTerminalRequest(request, connection: connection, key: key, deviceID: deviceID)
+            }
         default:
             // The remaining operations are enabled one by one at the design doc's pace; anything not enabled is rejected and disconnected.
             connection.cancel()
         }
+    }
+
+    // MARK: - M6 remote terminal (docs/m6-remote-terminal.md)
+
+    /// Why terminals are unavailable right now; nil = allowed. Replaceable so tests do not depend on the
+    /// lock state of the Mac they run on.
+    @MainActor static var terminalDenialReason: @MainActor () -> String? = {
+        if !RemoteAllowWindow.shared.isOpen {
+            return "Today's remote window is not open. Open it on the Mac and try again."
+        }
+        return RemoteAllowWindow.shared.refusesBecauseLocked ? "The Mac is locked. Terminals are unavailable." : nil
+    }
+
+    @MainActor
+    private static func handleTerminalRequest(
+        _ request: MobilePairingRequest, connection: NWConnection, key: SymmetricKey, deviceID: UUID
+    ) {
+        func reject(_ reason: String) {
+            // Every terminal operation's receipt decodes from this shape (status + reason).
+            sendSealed(MobileTerminalResponse(status: .rejected, reason: reason), on: connection, using: key)
+        }
+        if let reason = terminalDenialReason() { return reject(reason) }
+        let service = TerminalSessionService.shared
+        switch request.operation {
+        case .listTerminals:
+            let terminals = service.sessions.map {
+                MobileTerminalSummary(
+                    id: $0.id, title: $0.title, startedAt: $0.startedAt,
+                    isRunning: $0.isRunning, exitCode: $0.exitCode)
+            }
+            sendSealed(MobileTerminalResponse(status: .accepted, terminals: terminals), on: connection, using: key)
+        case .openTerminal:
+            do {
+                let session = try service.openShell(cols: request.terminalCols ?? 80, rows: request.terminalRows ?? 24)
+                DiagnosticsStore.shared.record(.remoteTerminalOpened)
+                sendSealed(
+                    MobileTerminalResponse(status: .accepted, terminalID: session.id), on: connection, using: key)
+            } catch {
+                reject(((error as? TerminalSessionService.StartError) ?? .launchFailed).message)
+            }
+        case .closeTerminal:
+            if let session = service.session(id: request.terminalID) { service.close(session) }
+            sendSealed(MobileTerminalResponse(status: .accepted), on: connection, using: key)
+        case .attachTerminal:
+            guard let session = service.session(id: request.terminalID) else {
+                return reject("This terminal no longer exists on the Mac.")
+            }
+            if let cols = request.terminalCols, let rows = request.terminalRows {
+                session.resize(cols: cols, rows: rows)
+            }
+            sendSealed(
+                MobileTerminalResponse(status: .accepted, terminalID: session.id),
+                on: connection, using: key, keepConnectionOpen: true)
+            RemoteTerminalViewer(
+                session: session, connection: connection, key: key, deviceID: deviceID,
+                offset: request.streamResumeOffset ?? 0).start()
+        default:
+            connection.cancel()
+        }
+    }
+
+    /// TCP without Nagle's algorithm, which would hold back single keystrokes and their echo.
+    nonisolated static func lowLatencyTCP() -> NWParameters {
+        let options = NWProtocolTCP.Options()
+        options.noDelay = true
+        options.enableKeepalive = true
+        options.keepaliveIdle = 30
+        return NWParameters(tls: nil, tcp: options)
     }
 
     /// Generic encrypted reply frame: the return path for the three read-only task session operations (their data shapes all differ,
@@ -816,14 +945,15 @@ final class MobilePairingService: ObservableObject {
     @MainActor
     private static func handleLaunchRequest(
         toolID: UUID,
-        requestID: UUID,
+        request: MobilePairingRequest,
         connection: NWConnection,
         sessionKey: SymmetricKey
     ) async {
+        let requestID = request.requestID
         // 0. Reject while locked (patch for M2b defense line 3, found in the 2026-09-10 acceptance: the lock-screen check
         // previously only covered the task submission chain and missed the tool launch chain — a thief who picks up the phone could still tap
         // tools remotely. Same check and same copy family as task submission).
-        if MobileTaskConsoleService.isLoginSessionLocked() {
+        if RemoteAllowWindow.shared.refusesBecauseLocked {
             DiagnosticsStore.shared.record(.remoteTaskBlockedScreenLocked)
             sendLaunchResponse(
                 MobileLaunchResponse(status: .rejected, reason: "The Mac is locked. The remote launch was rejected."),
@@ -857,7 +987,7 @@ final class MobilePairingService: ObservableObject {
         } else {
             let accepted = await MobileLaunchPromptCenter.shared.requestConfirmation(
                 toolName: tool.mobileDisplayName ?? tool.name,
-                deviceName: "Paired device")
+                deviceName: AppCopy.text("pairedDevice", language: .current))
             guard accepted else {
                 sendLaunchResponse(
                     MobileLaunchResponse(status: .rejected, reason: "This launch was denied on the Mac."),
@@ -873,6 +1003,28 @@ final class MobilePairingService: ObservableObject {
         ) ?? .systemTerminal
         let contextualCommand = ToolLaunchContext.command(
             tool.commandTemplate, inWorkingDirectory: tool.workingDirectoryPath)
+        // M6: with the remote window open, a phone that can show terminals gets the tool in a TermiPad session it can
+        // watch and operate. Otherwise the tool opens in the Mac's terminal app as before.
+        if let cols = request.terminalCols, let rows = request.terminalRows, RemoteAllowWindow.shared.isOpen {
+            let title = tool.mobileDisplayName ?? tool.name
+            do {
+                let session = try TerminalSessionService.shared.openCommand(
+                    contextualCommand, title: title, cols: cols, rows: rows)
+                DiagnosticsStore.shared.record(.remoteTerminalOpened)
+                tool.lastLaunchedAt = Date()
+                MobileTaskConsoleService.shared.recordToolLaunch(id: requestID, title: title, succeeded: true)
+                sendLaunchResponse(
+                    MobileLaunchResponse(status: .accepted, reason: nil, terminalID: session.id),
+                    on: connection, using: sessionKey)
+            } catch {
+                MobileTaskConsoleService.shared.recordToolLaunch(id: requestID, title: title, succeeded: false)
+                let reason = (error as? TerminalSessionService.StartError) ?? .launchFailed
+                sendLaunchResponse(
+                    MobileLaunchResponse(status: .rejected, reason: reason.message),
+                    on: connection, using: sessionKey)
+            }
+            return
+        }
         do {
             let result = try TerminalLauncher.launch(command: contextualCommand, target: target)
             switch result {
@@ -980,5 +1132,158 @@ final class MobilePairingService: ObservableObject {
                 handler(nil)
             }
         }
+    }
+}
+
+/// A phone attached to one terminal session (docs/m6-remote-terminal.md). Pushes output at the speed the phone takes it
+/// — one frame in flight — and applies what the phone sends on the same connection.
+@MainActor
+final class RemoteTerminalViewer {
+    private static var active: [UUID: RemoteTerminalViewer] = [:]
+
+    static func disconnectAll(deviceID: UUID? = nil, reason: String) {
+        for viewer in active.values where deviceID == nil || viewer.deviceID == deviceID {
+            viewer.disconnect(reason: reason)
+        }
+    }
+
+    private let id = UUID()
+    private let session: TerminalSession
+    private let connection: NWConnection
+    private let key: SymmetricKey
+    private let deviceID: UUID
+    private var offset: Int
+    private var sentSize: TerminalSession.Size
+    private var isSending = false
+    private var hasSentEnd = false
+
+    init(session: TerminalSession, connection: NWConnection, key: SymmetricKey, deviceID: UUID, offset: Int) {
+        self.session = session
+        self.connection = connection
+        self.key = key
+        self.deviceID = deviceID
+        self.offset = offset
+        sentSize = session.size
+    }
+
+    func start() {
+        Self.active[id] = self
+        session.addViewer(id) { [weak self] in self?.pushNext() }
+        receiveNext(buffer: Data())
+        pushNext()
+    }
+
+    private func stop() {
+        session.removeViewer(id)
+        Self.active.removeValue(forKey: id)
+        connection.cancel()
+    }
+
+    private func disconnect(reason: String) {
+        session.removeViewer(id)
+        Self.active.removeValue(forKey: id)
+        let connection = connection
+        guard let sealed = try? MobilePairingEnvelope.seal(
+            MobileTerminalFrame(kind: .disconnected, reason: reason), using: key) else {
+            connection.cancel()
+            return
+        }
+        connection.send(
+            content: MobilePairingFrame.encode(sealed),
+            completion: .contentProcessed { _ in connection.cancel() })
+        // A phone that stopped reading must not keep the connection open.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { connection.cancel() }
+    }
+
+    private func pushNext() {
+        guard !isSending, Self.active[id] != nil else { return }
+        if let reason = MobilePairingService.terminalDenialReason() { return disconnect(reason: reason) }
+        let frame: MobileTerminalFrame
+        if session.size != sentSize {
+            sentSize = session.size
+            frame = MobileTerminalFrame(kind: .size, cols: sentSize.cols, rows: sentSize.rows)
+        } else {
+            let chunk = session.output.read(from: offset, limit: MobileTerminalFrame.maximumOutputBytes)
+            if !chunk.bytes.isEmpty {
+                offset = chunk.offset + chunk.bytes.count
+                frame = MobileTerminalFrame(kind: .output, offset: chunk.offset, bytes: chunk.bytes)
+            } else if !session.isRunning, !hasSentEnd {
+                hasSentEnd = true
+                frame = MobileTerminalFrame(kind: .ended, exitCode: session.exitCode)
+            } else {
+                return
+            }
+        }
+        guard let sealed = try? MobilePairingEnvelope.seal(frame, using: key) else { return stop() }
+        isSending = true
+        connection.send(content: MobilePairingFrame.encode(sealed), completion: .contentProcessed { [weak self] error in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.isSending = false
+                    if error == nil { self.pushNext() } else { self.stop() }
+                }
+            }
+        })
+    }
+
+    /// One frame at a time: the next one is read only after this one was applied, so keystrokes stay in order.
+    private func receiveNext(buffer: Data) {
+        switch MobilePairingFrame.decodeOne(from: buffer) {
+        case .message(let message, let remainder):
+            guard let request = try? MobilePairingEnvelope.openRequest(message, using: key) else { return stop() }
+            apply(request)
+            if Self.active[id] != nil { receiveNext(buffer: remainder) }
+        case .invalid:
+            stop()
+        case .incomplete:
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] content, _, isComplete, error in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        guard let self, Self.active[self.id] != nil else { return }
+                        guard let content, error == nil else {
+                            if isComplete || error != nil { self.stop() }
+                            return
+                        }
+                        self.receiveNext(buffer: buffer + content)
+                    }
+                }
+            }
+        }
+    }
+
+    private func apply(_ request: MobilePairingRequest) {
+        if let reason = MobilePairingService.terminalDenialReason() { return disconnect(reason: reason) }
+        switch request.operation {
+        case .terminalInput:
+            guard let input = request.terminalInput,
+                  input.count <= MobilePairingRequest.maximumTerminalInputBytes else { return }
+            session.send(input)
+        case .terminalResize:
+            guard let cols = request.terminalCols, let rows = request.terminalRows else { return }
+            session.resize(cols: cols, rows: rows)
+            // The phone already has this size; echoing it back would only cause a redraw.
+            sentSize = session.size
+        case .closeTerminal:
+            session.close()
+        default:
+            stop()
+        }
+    }
+}
+
+/// The pairing code currently shown on the Mac, shared with the handshake on the listener queue.
+final class PairingCodeGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var code: String?
+
+    var current: String? { lock.withLock { code } }
+
+    func set(_ code: String?) { lock.withLock { self.code = code } }
+
+    /// False whenever no code is shown: then no new phone can pair, whatever it sends.
+    func accepts(_ presented: String) -> Bool {
+        guard let code = current else { return false }
+        return presented == code
     }
 }

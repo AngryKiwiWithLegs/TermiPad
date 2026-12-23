@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TermiPadMenuCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("TermiPad.language") private var languageRawValue = AppLanguage.defaultLanguage.rawValue
 
     private var language: AppLanguage {
@@ -10,29 +11,29 @@ struct TermiPadMenuCommands: Commands {
     var body: some Commands {
         CommandMenu(AppCopy.text("toolsMenu", language: language)) {
             Button(AppCopy.text("openLibrary", language: language)) {
-                TermiPadAppAction.openLibrary.send()
+                TermiPadAppAction.openLibrary.perform(openWindow: openWindow)
             }
             .keyboardShortcut("1", modifiers: [.command])
 
             Button(AppCopy.text("showFavorites", language: language)) {
-                TermiPadAppAction.showFavorites.send()
+                TermiPadAppAction.showFavorites.perform(openWindow: openWindow)
             }
             .keyboardShortcut("2", modifiers: [.command])
 
             Button(AppCopy.text("showRecent", language: language)) {
-                TermiPadAppAction.showRecent.send()
+                TermiPadAppAction.showRecent.perform(openWindow: openWindow)
             }
             .keyboardShortcut("3", modifiers: [.command])
 
             Divider()
 
             Button(AppCopy.text("discover", language: language)) {
-                TermiPadAppAction.discoverTools.send()
+                TermiPadAppAction.discoverTools.perform(openWindow: openWindow)
             }
             .keyboardShortcut("d", modifiers: [.command, .shift])
 
             Button(AppCopy.text("addTool", language: language)) {
-                TermiPadAppAction.addManualTool.send()
+                TermiPadAppAction.addManualTool.perform(openWindow: openWindow)
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
         }
@@ -40,6 +41,7 @@ struct TermiPadMenuCommands: Commands {
 }
 
 struct TermiPadMenuBarExtra: Scene {
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("TermiPad.language") private var languageRawValue = AppLanguage.defaultLanguage.rawValue
 
     private var language: AppLanguage {
@@ -49,22 +51,22 @@ struct TermiPadMenuBarExtra: Scene {
     var body: some Scene {
         MenuBarExtra("TermiPad", systemImage: "terminal") {
             Button(AppCopy.text("openLibrary", language: language)) {
-                TermiPadAppAction.openLibrary.send()
+                TermiPadAppAction.openLibrary.perform(openWindow: openWindow)
             }
             Button(AppCopy.text("showFavorites", language: language)) {
-                TermiPadAppAction.showFavorites.send()
+                TermiPadAppAction.showFavorites.perform(openWindow: openWindow)
             }
             Button(AppCopy.text("showRecent", language: language)) {
-                TermiPadAppAction.showRecent.send()
+                TermiPadAppAction.showRecent.perform(openWindow: openWindow)
             }
 
             Divider()
 
             Button(AppCopy.text("discover", language: language)) {
-                TermiPadAppAction.discoverTools.send()
+                TermiPadAppAction.discoverTools.perform(openWindow: openWindow)
             }
             Button(AppCopy.text("addTool", language: language)) {
-                TermiPadAppAction.addManualTool.send()
+                TermiPadAppAction.addManualTool.perform(openWindow: openWindow)
             }
 
             Divider()

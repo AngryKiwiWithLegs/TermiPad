@@ -27,6 +27,9 @@ DERIVED_DATA="$LOG_DIR/DerivedData"
 UI_DERIVED_DATA="$LOG_DIR/UITestDerivedData"
 RESULT_BUNDLE="$LOG_DIR/TermiPadUITests.xcresult"
 mkdir -p "$LOG_DIR"
+# Verification must not depend on a developer certificate: the project signs with one only so that the keychain
+# keeps trusting a rebuilt app, which does not matter here.
+AD_HOC_SIGNING=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=)
 
 FAILED_STEP=""
 run_step() {
@@ -160,7 +163,7 @@ swift_source_guard() {
     echo 'The T1 executor must keep empty output at the minimal level (the nullDevice branch must not be removed).' >&2
     return 1
   fi
-  if grep -RInE 'Process\(' Sources | grep -vE 'Sources/(EnvironmentReport|TaskExecutionService|TailnetTunnelService)\.swift'; then
+  if grep -RInE '(^|[^[:alnum:]_])Process\(' Sources | grep -vE 'Sources/(EnvironmentReport|TaskExecutionService|TailnetTunnelService)\.swift'; then
     echo 'Detected a new process execution entry point outside T1 (for M2a only TailnetTunnelService may run the tailscale CLI).' >&2
     return 1
   fi
@@ -271,6 +274,22 @@ swift_source_guard() {
     echo 'Detected an out-of-bounds LocalAuthentication import (only CompanionApp and PreferencesView are allowed).' >&2
     return 1
   fi
+  # M6 remote terminal (docs/m6-remote-terminal.md): pseudo-terminals are created in exactly one file.
+  if grep -RInE 'forkpty|posix_openpt|openpty' Sources | grep -vE 'Sources/PseudoTerminalProcess\.swift'; then
+    echo 'Detected a pseudo-terminal entry point outside PseudoTerminalProcess.' >&2
+    return 1
+  fi
+  # Every phone terminal operation must pass the daily remote window gate.
+  if ! grep -qF 'terminalDenialReason' Sources/MobilePairingService.swift; then
+    echo 'MobilePairingService must keep the daily-window gate in front of remote terminal operations.' >&2
+    return 1
+  fi
+  # Terminal input and output live in memory only.
+  if sed '/^[[:space:]]*\/\//d' Sources/PseudoTerminalProcess.swift Sources/TerminalSessionService.swift \
+    | grep -En 'URLSession|NWConnection|NWListener|modelContext|FileManager\.default\.createFile|\.write\(to:|NSLog|os_log|print\('; then
+    echo 'Detected terminal sessions touching the network, persistence, or logs — terminal content must stay in memory.' >&2
+    return 1
+  fi
   # Required in the iOS Info.plist: without NSLocalNetworkUsageDescription or NSBonjourServices, local discovery is silently killed.
   if ! grep -qF 'NSLocalNetworkUsageDescription' CompanionApp/Info.plist \
      || ! grep -qF '_termipad-m1._tcp' CompanionApp/Info.plist; then
@@ -292,6 +311,7 @@ run_step build xcodebuild \
   -scheme TermiPad \
   -destination 'platform=macOS' \
   -derivedDataPath "$DERIVED_DATA" \
+  "${AD_HOC_SIGNING[@]}" \
   clean build
 
 if [[ "$SKIP_UI" -eq 0 ]]; then
@@ -300,6 +320,7 @@ if [[ "$SKIP_UI" -eq 0 ]]; then
     -scheme TermiPad \
     -destination 'platform=macOS' \
     -derivedDataPath "$UI_DERIVED_DATA" \
+    "${AD_HOC_SIGNING[@]}" \
     build-for-testing
 
   UI_RUNNER="$(find "$UI_DERIVED_DATA/Build/Products" -type d -name 'TermiPadUITests-Runner.app' -print -quit 2>/dev/null || true)"

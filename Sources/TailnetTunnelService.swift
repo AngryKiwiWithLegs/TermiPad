@@ -113,17 +113,17 @@ final class TailnetTunnelService: ObservableObject {
         switch result {
         case .binaryNotFound:
             MobilePairingService.diagMac("Tunnel failed: tailscale CLI not found (fixed-path allowlist)")
-            state = .failed("Tailscale was not found. Install it, sign in, and try again (brew install tailscale or the App Store version).")
+            state = .failed(AppCopy.text("tunnelNoTailscale", language: .current))
         case .cliError(let message):
             MobilePairingService.diagMac("Tunnel failed: \(message)")
-            state = .failed("Tailscale configuration failed: \(message)")
+            state = .failed(AppCopy.format("tunnelConfigFailed", message, language: .current))
         case .configured(let endpoint):
             startLoopbackListener(port: Self.loopbackBackendPort, endpoint: endpoint)
         }
     }
 
     private func startLoopbackListener(port: UInt16, endpoint: String) {
-        let parameters = NWParameters.tcp
+        let parameters = MobilePairingService.lowLatencyTCP()
         // Bind the loopback interface only: the port is invisible to the LAN / public internet / other virtual interfaces, and only tailscaled's
         // serve forwarding can reach it — the strongest form of the "no public ports" red line.
         // Note: requiredLocalEndpoint only applies to outbound connections and has **no effect** on an NWListener's listening
@@ -138,7 +138,7 @@ final class TailnetTunnelService: ObservableObject {
             listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port)!)
         } catch {
             MobilePairingService.diagMac("Tunnel failed: could not create the loopback listener: \(error.localizedDescription)")
-            state = .failed("Failed to start the local listener: \(error.localizedDescription)")
+            state = .failed(AppCopy.format("tunnelListenerFailed", error.localizedDescription, language: .current))
             return
         }
         listener.stateUpdateHandler = { [weak self] newState in
@@ -148,7 +148,7 @@ final class TailnetTunnelService: ObservableObject {
                     MobilePairingService.diagMac("Tunnel listener failed: \(error.localizedDescription)")
                     self.stopLoopbackListener()
                     Self.endpointHolder.set(nil)
-                    self.state = .failed("Tunnel listener error: \(error.localizedDescription)")
+                    self.state = .failed(AppCopy.format("tunnelListenerError", error.localizedDescription, language: .current))
                 }
             }
         }
@@ -192,7 +192,7 @@ final class TailnetTunnelService: ObservableObject {
         }
         guard runFixedCLI(
             arguments: ["serve", "--bg", "--tcp=\(port)", "tcp://127.0.0.1:\(backendPort)"]) != nil else {
-            return .cliError("serve forwarding was not configured successfully (make sure Tailscale is signed in)")
+            return .cliError(AppCopy.text("tunnelServeFailed", language: .current))
         }
         // A successful serve prints the endpoint line; then take this Mac's tailnet IPv4 to build "IP:port".
         guard let ipOutput = runFixedCLI(arguments: ["ip", "-4"]),
@@ -201,7 +201,7 @@ final class TailnetTunnelService: ObservableObject {
                   .first?
                   .trimmingCharacters(in: .whitespaces),
               !tailnetIP.isEmpty else {
-            return .cliError("Could not read the tailnet IP (make sure Tailscale is connected)")
+            return .cliError(AppCopy.text("tunnelNoAddress", language: .current))
         }
         return .configured(endpoint: "\(tailnetIP):\(port)")
     }
