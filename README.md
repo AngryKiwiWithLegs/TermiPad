@@ -153,3 +153,7 @@ TermiPad/
 ```
 
 `Package.swift` builds the Mac sources for `swift test`; the apps are built from the generated Xcode project.
+
+## License
+
+TermiPad is released under the [MIT License](LICENSE). It uses [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) (MIT).
